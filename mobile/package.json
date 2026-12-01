@@ -1,0 +1,6 @@
+{
+  "name": "senzhi-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "uni-app Vue3 HBuilderX 源码骨架，使用内置编译器，不是 CLI 工程"
+}

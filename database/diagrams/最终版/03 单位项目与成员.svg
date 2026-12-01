@@ -1,0 +1,471 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- 由 Microsoft Visio, SVG Export 生成 03 单位项目与成员.svg 03 单位项目与成员 -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ev="http://www.w3.org/2001/xml-events"
+		xmlns:v="http://schemas.microsoft.com/visio/2003/SVGExtensions/" width="20.4833in" height="10.0261in"
+		viewBox="0 0 1474.8 721.88" xml:space="preserve" color-interpolation-filters="sRGB" class="st12">
+	<v:documentProperties v:langID="2052" v:metric="true" v:viewMarkup="false"/>
+
+	<style type="text/css">
+	<![CDATA[
+		.st1 {fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:0.8}
+		.st2 {fill:#000000;font-family:宋体;font-size:1.66667em}
+		.st3 {font-family:微软雅黑;font-size:1em}
+		.st4 {fill:#000000;font-family:宋体;font-size:0.916672em}
+		.st5 {stroke:#000000;stroke-linecap:round;stroke-linejoin:round;stroke-width:0.65}
+		.st6 {fill:#ffffff;stroke:#000000;stroke-linecap:round;stroke-linejoin:round;stroke-width:0.8}
+		.st7 {fill:#000000;font-family:宋体;font-size:0.666664em}
+		.st8 {font-size:1em;text-decoration:underline}
+		.st9 {fill:#ffffff;stroke:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:0.8}
+		.st10 {fill:#000000;font-family:微软雅黑;font-size:0.75em}
+		.st11 {fill:#000000;font-family:宋体;font-size:0.833336em}
+		.st12 {fill:none;fill-rule:evenodd;font-size:12px;overflow:visible;stroke-linecap:square;stroke-miterlimit:3}
+	]]>
+	</style>
+
+	<g v:mID="5" v:index="3" v:groupContext="foregroundPage">
+		<title>03 单位项目与成员</title>
+		<v:pageProperties v:drawingScale="0.0393701" v:pageScale="0.0393701" v:drawingUnits="24" v:shadowOffsetX="8.50394"
+				v:shadowOffsetY="-8.50394"/>
+		<g id="shape1-1" v:mID="1" v:groupContext="shape" transform="translate(18,-676.88)">
+			<title>工作表.1</title>
+			<desc>森知平台 E-R图 03 单位项目与成员</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="719.4" cy="705.68" width="1438.8" height="32.4"/>
+			<rect x="0" y="689.48" width="1438.8" height="32.4" class="st1"/>
+			<text x="559.48" y="712.26" class="st2" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>森知平台<tspan
+						class="st3"> </tspan><tspan class="st3">E</tspan><tspan class="st3">-</tspan><tspan class="st3">R</tspan>图<tspan
+						class="st3">  </tspan><tspan class="st3">03 </tspan>单位项目与成员</text>		</g>
+		<g id="shape2-10" v:mID="2" v:groupContext="shape" transform="translate(18,-637.64)">
+			<title>工作表.2</title>
+			<desc>矩形实体　椭圆主要属性　下划线标识属性　菱形联系　端标1 / 0..1 / 0..n数量范围</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="719.4" cy="703.88" width="1438.8" height="36"/>
+			<rect x="0" y="685.88" width="1438.8" height="36" class="st1"/>
+			<text x="477.6" y="707.5" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>矩形：实体　椭圆：主要属性　下划线：标识属性　菱形：联系　端标：<tspan
+						class="st3">1 / 0..1 / 0..n</tspan>（数量范围）</text>		</g>
+		<g id="shape3-14" v:mID="3" v:groupContext="shape" transform="translate(271,-204.88)">
+			<title>工作表.3</title>
+			<path d="M0.08 721.88 L0 721.88 L0 721.88 L145.3 569.88 L145.3 569.88" class="st5"/>
+		</g>
+		<g id="shape4-17" v:mID="4" v:groupContext="shape" transform="translate(513.5,-356.88)">
+			<title>工作表.4</title>
+			<path d="M0 721.88 L0 721.88 L36.5 703.08 L36.5 703.08 L36.5 703.08 L56.5 572.88 L56.5 572.88 L156.22 572.88"
+					class="st5"/>
+		</g>
+		<g id="shape5-20" v:mID="5" v:groupContext="shape" transform="translate(271.08,-432.88)">
+			<title>工作表.5</title>
+			<path d="M0 721.88 L99.72 721.88 L99.72 721.88 L145.22 645.88 L145.22 645.88" class="st5"/>
+		</g>
+		<g id="shape6-23" v:mID="6" v:groupContext="shape" transform="translate(513.5,-505.88)">
+			<title>工作表.6</title>
+			<path d="M0 718.88 L0 718.88 L56.5 721.88 L56.5 721.88 L156.22 721.88" class="st5"/>
+		</g>
+		<g id="shape7-26" v:mID="7" v:groupContext="shape" transform="translate(271.08,-432.88)">
+			<title>工作表.7</title>
+			<path d="M0 721.88 L99.72 721.88 L99.72 721.88 L145.22 721.88 L145.22 721.88" class="st5"/>
+		</g>
+		<g id="shape8-29" v:mID="8" v:groupContext="shape" transform="translate(513.5,-281.88)">
+			<title>工作表.8</title>
+			<path d="M0 570.88 L0 570.88 L36.5 613.88 L36.5 613.88 L36.5 613.88 L56.5 721.88 L56.5 721.88 L156.22 721.88"
+					class="st5"/>
+		</g>
+		<g id="shape9-32" v:mID="9" v:groupContext="shape" transform="translate(271,-204.88)">
+			<title>工作表.9</title>
+			<path d="M0.08 721.88 L0 721.88 L0 721.88 L145.3 721.88 L145.3 721.88" class="st5"/>
+		</g>
+		<g id="shape10-35" v:mID="10" v:groupContext="shape" transform="translate(513.5,-204.88)">
+			<title>工作表.10</title>
+			<path d="M0 721.88 L0 721.88 L36.5 703.08 L36.5 703.08 L36.5 703.08 L56.5 644.88 L56.5 644.88 L156.22 644.88"
+					class="st5"/>
+		</g>
+		<g id="shape11-38" v:mID="11" v:groupContext="shape" transform="translate(271.08,-280.88)">
+			<title>工作表.11</title>
+			<path d="M0 569.88 L99.72 569.88 L99.72 569.88 L119.72 689.08 L119.72 689.08 L119.72 689.08 L145.22 721.88 L145.22 721.88"
+					class="st5"/>
+		</g>
+		<g id="shape12-41" v:mID="12" v:groupContext="shape" transform="translate(513.5,-140.88)">
+			<title>工作表.12</title>
+			<path d="M0 581.88 L0 581.88 L36.5 624.88 L36.5 624.88 L36.5 624.88 L56.5 691.88 L56.5 691.88 L56.5 691.88 L156.3 721.88
+						 L156.3 721.88 L156.22 721.88" class="st5"/>
+		</g>
+		<g id="shape13-44" v:mID="13" v:groupContext="shape" transform="translate(271,-128.88)">
+			<title>工作表.13</title>
+			<path d="M0.08 645.88 L0 645.88 L0 645.88 L145.3 721.88 L145.3 721.88" class="st5"/>
+		</g>
+		<g id="shape14-47" v:mID="14" v:groupContext="shape" transform="translate(513.5,-128.88)">
+			<title>工作表.14</title>
+			<path d="M0 721.88 L0 721.88 L156.3 709.88 L156.3 709.88 L156.22 709.88" class="st5"/>
+		</g>
+		<g id="shape15-50" v:mID="15" v:groupContext="shape" transform="translate(805.08,-272.88)">
+			<title>工作表.15</title>
+			<path d="M0 712.88 L99.72 712.88 L99.72 712.88 L145.22 721.88 L145.22 721.88" class="st5"/>
+		</g>
+		<g id="shape16-53" v:mID="16" v:groupContext="shape" transform="translate(1047.5,-226.88)">
+			<title>工作表.16</title>
+			<path d="M0 675.88 L0 675.88 L56.5 721.88 L56.5 721.88 L156.22 721.88" class="st5"/>
+		</g>
+		<g id="shape17-56" v:mID="17" v:groupContext="shape" transform="translate(805,-140.88)">
+			<title>工作表.17</title>
+			<path d="M0.08 721.88 L0 721.88 L0 721.88 L99.8 691.88 L99.8 691.88 L99.8 691.88 L145.3 673.88 L145.3 673.88"
+					class="st5"/>
+		</g>
+		<g id="shape18-59" v:mID="18" v:groupContext="shape" transform="translate(1047.5,-188.88)">
+			<title>工作表.18</title>
+			<path d="M0 721.88 L0 721.88 L56.5 683.88 L56.5 683.88 L156.22 683.88" class="st5"/>
+		</g>
+		<g id="shape19-62" v:mID="19" v:groupContext="shape" transform="translate(158.04,-450.88)">
+			<title>工作表.19</title>
+			<path d="M45.36 721.88 L0 699.56" class="st5"/>
+		</g>
+		<g id="shape20-65" v:mID="20" v:groupContext="shape" transform="translate(114.12,-473.2)">
+			<title>工作表.20</title>
+			<desc>单位编号</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/><tspan class="st8">单位编号</tspan></text>		</g>
+		<g id="shape21-69" v:mID="21" v:groupContext="shape" transform="translate(203.4,-450.88)">
+			<title>工作表.21</title>
+			<path d="M-0 721.88 L45.36 699.56" class="st5"/>
+		</g>
+		<g id="shape22-72" v:mID="22" v:groupContext="shape" transform="translate(204.84,-473.2)">
+			<title>工作表.22</title>
+			<desc>名称</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="35.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>名称</text>		</g>
+		<g id="shape23-75" v:mID="23" v:groupContext="shape" transform="translate(158.04,-392.56)">
+			<title>工作表.23</title>
+			<path d="M45.36 699.56 L0 721.88" class="st5"/>
+		</g>
+		<g id="shape24-78" v:mID="24" v:groupContext="shape" transform="translate(114.12,-368.08)">
+			<title>工作表.24</title>
+			<desc>简介</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="35.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>简介</text>		</g>
+		<g id="shape25-81" v:mID="25" v:groupContext="shape" transform="translate(203.4,-392.56)">
+			<title>工作表.25</title>
+			<path d="M-0 699.56 L45.36 721.88" class="st5"/>
+		</g>
+		<g id="shape26-84" v:mID="26" v:groupContext="shape" transform="translate(204.84,-368.08)">
+			<title>工作表.26</title>
+			<desc>状态</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="35.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>状态</text>		</g>
+		<g id="shape27-87" v:mID="27" v:groupContext="shape" transform="translate(149.4,-414.88)">
+			<title>工作表.27</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape28-89" v:mID="28" v:groupContext="shape" transform="translate(692.04,-523.88)">
+			<title>工作表.28</title>
+			<path d="M45.36 721.88 L-0 699.56" class="st5"/>
+		</g>
+		<g id="shape29-92" v:mID="29" v:groupContext="shape" transform="translate(648.12,-546.2)">
+			<title>工作表.29</title>
+			<desc>成员关系编号</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="19.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/><tspan class="st8">成员关系编号</tspan></text>		</g>
+		<g id="shape30-96" v:mID="30" v:groupContext="shape" transform="translate(737.4,-523.88)">
+			<title>工作表.30</title>
+			<path d="M-0 721.88 L45.36 699.56" class="st5"/>
+		</g>
+		<g id="shape31-99" v:mID="31" v:groupContext="shape" transform="translate(738.84,-546.2)">
+			<title>工作表.31</title>
+			<desc>单位内职责</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="23.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>单位内职责</text>		</g>
+		<g id="shape32-102" v:mID="32" v:groupContext="shape" transform="translate(692.04,-465.56)">
+			<title>工作表.32</title>
+			<path d="M45.36 699.56 L-0 721.88" class="st5"/>
+		</g>
+		<g id="shape33-105" v:mID="33" v:groupContext="shape" transform="translate(648.12,-441.08)">
+			<title>工作表.33</title>
+			<desc>成员状态</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>成员状态</text>		</g>
+		<g id="shape34-108" v:mID="34" v:groupContext="shape" transform="translate(737.4,-465.56)">
+			<title>工作表.34</title>
+			<path d="M-0 699.56 L45.36 721.88" class="st5"/>
+		</g>
+		<g id="shape35-111" v:mID="35" v:groupContext="shape" transform="translate(738.84,-441.08)">
+			<title>工作表.35</title>
+			<desc>加入时间</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>加入时间</text>		</g>
+		<g id="shape36-114" v:mID="36" v:groupContext="shape" transform="translate(683.4,-487.88)">
+			<title>工作表.36</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape37-116" v:mID="37" v:groupContext="shape" transform="translate(692.04,-299.88)">
+			<title>工作表.37</title>
+			<path d="M45.36 721.88 L-0 699.56" class="st5"/>
+		</g>
+		<g id="shape38-119" v:mID="38" v:groupContext="shape" transform="translate(648.12,-322.2)">
+			<title>工作表.38</title>
+			<desc>项目编号</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/><tspan class="st8">项目编号</tspan></text>		</g>
+		<g id="shape39-123" v:mID="39" v:groupContext="shape" transform="translate(737.4,-299.88)">
+			<title>工作表.39</title>
+			<path d="M-0 721.88 L45.36 699.56" class="st5"/>
+		</g>
+		<g id="shape40-126" v:mID="40" v:groupContext="shape" transform="translate(738.84,-322.2)">
+			<title>工作表.40</title>
+			<desc>名称</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="35.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>名称</text>		</g>
+		<g id="shape41-129" v:mID="41" v:groupContext="shape" transform="translate(692.04,-241.56)">
+			<title>工作表.41</title>
+			<path d="M45.36 699.56 L-0 721.88" class="st5"/>
+		</g>
+		<g id="shape42-132" v:mID="42" v:groupContext="shape" transform="translate(648.12,-217.08)">
+			<title>工作表.42</title>
+			<desc>起止日期</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>起止日期</text>		</g>
+		<g id="shape43-135" v:mID="43" v:groupContext="shape" transform="translate(737.4,-241.56)">
+			<title>工作表.43</title>
+			<path d="M-0 699.56 L45.36 721.88" class="st5"/>
+		</g>
+		<g id="shape44-138" v:mID="44" v:groupContext="shape" transform="translate(738.84,-217.08)">
+			<title>工作表.44</title>
+			<desc>状态</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="35.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>状态</text>		</g>
+		<g id="shape45-141" v:mID="45" v:groupContext="shape" transform="translate(683.4,-263.88)">
+			<title>工作表.45</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape46-143" v:mID="46" v:groupContext="shape" transform="translate(1271.4,-244.88)">
+			<title>工作表.46</title>
+			<path d="M0 721.88 L0 699.56" class="st5"/>
+		</g>
+		<g id="shape47-146" v:mID="47" v:groupContext="shape" transform="translate(1227.48,-267.2)">
+			<title>工作表.47</title>
+			<desc>项目区域编号</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="19.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/><tspan class="st8">项目区域编号</tspan></text>		</g>
+		<g id="shape48-150" v:mID="48" v:groupContext="shape" transform="translate(1271.4,-186.56)">
+			<title>工作表.48</title>
+			<path d="M0 699.56 L0 721.88" class="st5"/>
+		</g>
+		<g id="shape49-153" v:mID="49" v:groupContext="shape" transform="translate(1227.48,-162.08)">
+			<title>工作表.49</title>
+			<desc>关联时间</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="43.92" cy="709.64" width="87.84" height="24.48"/>
+			<ellipse cx="43.92" cy="709.64" rx="43.92" ry="12.24" class="st6"/>
+			<text x="27.92" y="712.27" class="st7" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>关联时间</text>		</g>
+		<g id="shape50-156" v:mID="50" v:groupContext="shape" transform="translate(1217.4,-208.88)">
+			<title>工作表.50</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape51-158" v:mID="51" v:groupContext="shape" transform="translate(149.4,-186.88)">
+			<title>工作表.51</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape52-160" v:mID="52" v:groupContext="shape" transform="translate(683.4,-122.88)">
+			<title>工作表.52</title>
+			<rect x="0" y="685.88" width="108" height="36" class="st6"/>
+		</g>
+		<g id="shape53-162" v:mID="53" v:groupContext="shape" transform="translate(416.3,-328.8)">
+			<title>工作表.53</title>
+			<desc>加入</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="37.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>加入</text>		</g>
+		<g id="shape54-165" v:mID="54" v:groupContext="shape" transform="translate(416.3,-480.8)">
+			<title>工作表.54</title>
+			<desc>包含成员</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="26.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>包含成员</text>		</g>
+		<g id="shape55-168" v:mID="55" v:groupContext="shape" transform="translate(416.3,-404.8)">
+			<title>工作表.55</title>
+			<desc>组织</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="37.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>组织</text>		</g>
+		<g id="shape56-171" v:mID="56" v:groupContext="shape" transform="translate(416.3,-176.8)">
+			<title>工作表.56</title>
+			<desc>负责项目</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="26.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>负责项目</text>		</g>
+		<g id="shape57-174" v:mID="57" v:groupContext="shape" transform="translate(416.3,-252.8)">
+			<title>工作表.57</title>
+			<desc>管理</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="37.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>管理</text>		</g>
+		<g id="shape58-177" v:mID="58" v:groupContext="shape" transform="translate(416.3,-100.8)">
+			<title>工作表.58</title>
+			<desc>负责区域</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="26.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>负责区域</text>		</g>
+		<g id="shape59-180" v:mID="59" v:groupContext="shape" transform="translate(950.3,-244.8)">
+			<title>工作表.59</title>
+			<desc>覆盖</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="37.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>覆盖</text>		</g>
+		<g id="shape60-183" v:mID="60" v:groupContext="shape" transform="translate(950.3,-160.8)">
+			<title>工作表.60</title>
+			<desc>纳入项目</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="48.6" cy="693.8" width="97.2" height="56.16"/>
+			<path d="M0 693.8 L48.6 665.72 L97.2 693.8 L48.6 721.88 L0 693.8 Z" class="st6"/>
+			<text x="26.6" y="697.42" class="st4" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>纳入项目</text>		</g>
+		<g id="shape61-186" v:mID="61" v:groupContext="shape" transform="translate(376.99,-332.78)">
+			<title>工作表.61</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape62-189" v:mID="62" v:groupContext="shape" transform="translate(525.19,-373.64)">
+			<title>工作表.62</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape63-192" v:mID="63" v:groupContext="shape" transform="translate(376.99,-473.39)">
+			<title>工作表.63</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape64-195" v:mID="64" v:groupContext="shape" transform="translate(525.19,-505.7)">
+			<title>工作表.64</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape65-198" v:mID="65" v:groupContext="shape" transform="translate(376.99,-430.84)">
+			<title>工作表.65</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape66-201" v:mID="66" v:groupContext="shape" transform="translate(525.19,-406.77)">
+			<title>工作表.66</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape67-204" v:mID="67" v:groupContext="shape" transform="translate(376.99,-202.84)">
+			<title>工作表.67</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape68-207" v:mID="68" v:groupContext="shape" transform="translate(525.19,-221.64)">
+			<title>工作表.68</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape69-210" v:mID="69" v:groupContext="shape" transform="translate(376.99,-311.64)">
+			<title>工作表.69</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape70-213" v:mID="70" v:groupContext="shape" transform="translate(525.19,-254.77)">
+			<title>工作表.70</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape71-216" v:mID="71" v:groupContext="shape" transform="translate(376.99,-139.581)">
+			<title>工作表.71</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape72-219" v:mID="72" v:groupContext="shape" transform="translate(525.19,-129.432)">
+			<title>工作表.72</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape73-222" v:mID="73" v:groupContext="shape" transform="translate(910.99,-275.88)">
+			<title>工作表.73</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape74-225" v:mID="74" v:groupContext="shape" transform="translate(1059.24,-253.31)">
+			<title>工作表.74</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape75-228" v:mID="75" v:groupContext="shape" transform="translate(910.99,-178.918)">
+			<title>工作表.75</title>
+			<desc>1</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="13.92" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>1</text>		</g>
+		<g id="shape76-231" v:mID="76" v:groupContext="shape" transform="translate(1059.24,-210.36)">
+			<title>工作表.76</title>
+			<desc>0..n</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="16.56" cy="713.24" width="33.13" height="17.28"/>
+			<rect x="0" y="704.6" width="33.12" height="17.28" class="st9"/>
+			<text x="8.98" y="715.94" class="st10" v:langID="2052"><v:paragraph v:horizAlign="1"/><v:tabList/>0..n</text>		</g>
+		<g id="shape77-234" v:mID="77" v:groupContext="shape" transform="translate(28.8,-5.4)">
+			<title>工作表.77</title>
+			<desc>单位成员的单位与用户组合唯一职责和成员状态决定本单位数据范围。项目与作业区通过项目作业区关联。</desc>
+			<v:textBlock v:margins="rect(4,4,4,4)" v:tabSpace="42.5197"/>
+			<v:textRect cx="708.6" cy="684.08" width="1417.21" height="75.6"/>
+			<rect x="0" y="646.28" width="1417.2" height="75.6" class="st1"/>
+			<text x="4" y="687.37" class="st11" v:langID="2052"><v:paragraph/><v:tabList/>单位成员的单位与用户组合唯一；职责和成员状态决定本单位数据范围。项目与作业区通过项目作业区关联。</text>		</g>
+	</g>
+</svg>

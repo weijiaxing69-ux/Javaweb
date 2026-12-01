@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "request": "attach",
+      "name": "后端：启动并连接断点调试",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "projectName": "senzhi-backend",
+      "preLaunchTask": "后端：调试模式"
+    },
+    {
+      "type": "msedge",
+      "request": "launch",
+      "name": "前端：启动 Vue 并打开浏览器",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/web",
+      "preLaunchTask": "前端：启动 Vue"
+    }
+  ]
+}
