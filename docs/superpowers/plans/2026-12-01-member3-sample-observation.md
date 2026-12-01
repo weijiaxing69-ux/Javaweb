@@ -310,7 +310,7 @@ Run: `git add backend/src/main backend/src/test; git commit -m "feat: add sample
   - `ObservationService.delete(long, CurrentUser): void`
   - `ObservationService.batchDelete(List<Long>, CurrentUser): BatchDeleteResult`
 
-- [ ] **Step 1: 写经纬度和状态失败测试**
+- [x] **Step 1: 写经纬度和状态失败测试**
 
 断言：
 
@@ -327,29 +327,29 @@ Run: `mvn -pl backend -Dtest=ObservationServiceTest,ObservationControllerTest te
 
 Expected: 测试因 `ObservationService` 不存在而失败。
 
-- [ ] **Step 2: 实现创建和样本关联**
+- [x] **Step 2: 实现创建和样本关联**
 
 要求 `observedAt`、`habitat`、`locationSource` 合法；创建 `DRAFT`，在事务中插入 `observation` 与 `observation_sample`。
 
-- [ ] **Step 3: 实现查询、编辑和提交**
+- [x] **Step 3: 实现查询、编辑和提交**
 
 服务端按当前用户过滤；编辑仅允许 `DRAFT` 或 `RETURNED`，提交使用带期望状态的更新语句，并发冲突返回 409。
 
-- [ ] **Step 4: 实现删除和批量删除**
+- [x] **Step 4: 实现删除和批量删除**
 
 只允许记录人删除本人观察；已提交或审核完成的记录拒绝普通删除；返回逐项失败原因。
 
-- [ ] **Step 5: 实现观察 Controller**
+- [x] **Step 5: 实现观察 Controller**
 
 先写 MockMvc 失败测试，断言 7 条路径、提交动作和错误状态。再按设计实现，统一解析 ID 和分页参数。
 
-- [ ] **Step 6: 运行测试**
+- [x] **Step 6: 运行测试**
 
 Run: `mvn -pl backend -Dtest=ObservationServiceTest test`
 
 Expected: 所有测试 PASS。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add backend/src/main backend/src/test; git commit -m "feat: add observation lifecycle"`
 
