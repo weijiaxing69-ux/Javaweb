@@ -114,11 +114,16 @@ public class FileStorageService {
 
     protected FileRecord requireReadable(long fileId, CurrentUser user) {
         FileRecord record = findRecord(fileId);
-        if (!user.isOwner(record.getUploadedBy())
-                && !sampleMapper.existsApprovedPublicSampleByFileId(fileId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "无权访问该文件");
+        if (user != null && user.isOwner(record.getUploadedBy())) {
+            return record;
         }
-        return record;
+        if (sampleMapper.existsApprovedPublicSampleByFileId(fileId)) {
+            return record;
+        }
+        if (user == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "请先登录后再操作");
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "无权访问该文件");
     }
 
     private DetectedMedia detect(MultipartFile file) {

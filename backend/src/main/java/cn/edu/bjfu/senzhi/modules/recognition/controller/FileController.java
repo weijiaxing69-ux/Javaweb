@@ -50,7 +50,8 @@ public class FileController {
     @GetMapping("/{fileId}/content")
     public ResponseEntity<Resource> content(@PathVariable String fileId) throws IOException {
         long id = IdParser.require(fileId, "fileId");
-        StoredMedia media = fileStorageService.openContent(id, currentUserProvider.currentUser());
+        StoredMedia media = fileStorageService.openContent(
+                id, currentUserProvider.optionalCurrentUser().orElse(null));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(media.mimeType()))
                 .contentLength(Files.size(media.path()))

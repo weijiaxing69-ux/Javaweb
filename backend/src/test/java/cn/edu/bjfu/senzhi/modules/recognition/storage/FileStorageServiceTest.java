@@ -105,6 +105,42 @@ class FileStorageServiceTest {
         assertThat(media.path()).isEqualTo(stored.resolve("public.png"));
     }
 
+    @Test
+    void allowsAnonymousReadOfApprovedPublicSampleMedia() throws Exception {
+        Path stored = tempDir.resolve("media");
+        Files.createDirectories(stored);
+        Files.writeString(stored.resolve("public.png"), "public");
+        FileRecordMapper files = mock(FileRecordMapper.class);
+        SpeciesSampleMapper samples = mock(SpeciesSampleMapper.class);
+        FileRecord record = new FileRecord();
+        record.setId(10L);
+        record.setUploadedBy(42L);
+        record.setStorageKey("media/public.png");
+        record.setMimeType("image/png");
+        when(files.findById(10L)).thenReturn(record);
+        when(samples.existsApprovedPublicSampleByFileId(10L)).thenReturn(true);
+        FileStorageService service = new FileStorageService(files, samples, properties());
+
+        assertThat(service.openContent(10L, null).path()).isEqualTo(stored.resolve("public.png"));
+    }
+
+    @Test
+    void rejectsAnonymousReadOfPrivateMedia() throws Exception {
+        FileRecordMapper files = mock(FileRecordMapper.class);
+        FileRecord record = new FileRecord();
+        record.setId(9L);
+        record.setUploadedBy(42L);
+        record.setStorageKey("missing.png");
+        record.setMimeType("image/png");
+        when(files.findById(9L)).thenReturn(record);
+        FileStorageService service = new FileStorageService(
+                files, mock(SpeciesSampleMapper.class), properties());
+
+        assertThatThrownBy(() -> service.openContent(9L, null))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getStatus().value()).isEqualTo(401));
+    }
+
     private RecognitionStorageProperties properties() {
         RecognitionStorageProperties properties = new RecognitionStorageProperties();
         properties.setRoot(tempDir);

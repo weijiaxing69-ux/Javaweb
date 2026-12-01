@@ -46,4 +46,12 @@ class SessionCurrentUserProviderTest {
                     assertThat(exception.getCode()).isEqualTo("UNAUTHORIZED");
                 });
     }
+
+    @Test
+    void returnsEmptyOptionalWhenRequestHasNoSession() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertThat(new SessionCurrentUserProvider().optionalCurrentUser()).isEmpty();
+    }
 }

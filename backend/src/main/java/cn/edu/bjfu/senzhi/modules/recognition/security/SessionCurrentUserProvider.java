@@ -4,6 +4,7 @@ import cn.edu.bjfu.senzhi.common.api.ApiException;
 import jakarta.servlet.http.HttpSession;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -20,25 +21,30 @@ public class SessionCurrentUserProvider implements CurrentUserProvider {
 
     @Override
     public CurrentUser currentUser() {
+        return optionalCurrentUser().orElseThrow(this::unauthorized);
+    }
+
+    @Override
+    public Optional<CurrentUser> optionalCurrentUser() {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (!(attributes instanceof ServletRequestAttributes servletAttributes)) {
-            throw unauthorized();
+            return Optional.empty();
         }
 
         HttpSession session = servletAttributes.getRequest().getSession(false);
         if (session == null) {
-            throw unauthorized();
+            return Optional.empty();
         }
 
         Long userId = positiveLong(session.getAttribute(USER_ID));
         if (userId == null) {
-            throw unauthorized();
+            return Optional.empty();
         }
 
-        return new CurrentUser(
+        return Optional.of(new CurrentUser(
                 userId,
                 positiveLong(session.getAttribute(ORGANIZATION_ID)),
-                stringSet(session.getAttribute(ROLES)));
+                stringSet(session.getAttribute(ROLES))));
     }
 
     private Long positiveLong(Object value) {
