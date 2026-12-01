@@ -25,10 +25,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 public class ObservationService {
 
     private static final Set<String> VISIBILITIES = Set.of("PRIVATE", "ORG", "PUBLIC");
@@ -356,10 +358,19 @@ public class ObservationService {
                 observation.getLatitude(),
                 observation.getLocationSource(),
                 observation.getPublicRegion(),
+                idString(observation.getWorkAreaId()),
+                idString(observation.getExecutionId()),
+                idString(observation.getSiteId()),
+                idString(observation.getFlightId()),
+                idString(observation.getIdentifyTaskId()),
                 observation.getVisibility(),
                 observation.getStatus(),
                 sampleIds.stream().map(String::valueOf).toList(),
                 observation.getCreatedAt());
+    }
+
+    private String idString(Long value) {
+        return value == null ? null : Long.toString(value);
     }
 
     private ApiException notFound() {

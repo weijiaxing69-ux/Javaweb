@@ -6,6 +6,7 @@ export function uploadFile(filePath) {
       url: `${API_BASE_URL}/api/recognition/files`,
       filePath,
       name: 'file',
+      withCredentials: true,
       success(response) {
         let body
         try {

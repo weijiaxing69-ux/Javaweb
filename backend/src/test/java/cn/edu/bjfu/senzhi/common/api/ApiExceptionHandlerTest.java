@@ -20,4 +20,16 @@ class ApiExceptionHandlerTest {
         assertThat(response.getBody().message()).isEqualTo("无权访问该文件");
         assertThat(response.getBody().data()).isNull();
     }
+
+    @Test
+    void mapsUnexpectedExceptionToContractBodyWithoutLeakingDetails() {
+        ResponseEntity<ApiResponse<Void>> response =
+                new ApiExceptionHandler().handleUnexpected(new IllegalStateException("secret detail"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo("INTERNAL_ERROR");
+        assertThat(response.getBody().message()).isEqualTo("系统处理失败");
+        assertThat(response.getBody().message()).doesNotContain("secret");
+    }
 }

@@ -8,9 +8,11 @@ import cn.edu.bjfu.senzhi.modules.recognition.mapper.FileRelationMapper;
 import cn.edu.bjfu.senzhi.modules.recognition.security.CurrentUser;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 @Service
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 public class FileRelationService {
 
     private static final Set<String> TARGET_TYPES = Set.of(

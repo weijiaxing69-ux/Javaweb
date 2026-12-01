@@ -25,6 +25,8 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
 senzhi:
+  recognition:
+    enabled: false
   storage:
     root: ${SENZHI_STORAGE_ROOT:./runtime/uploads}
     max-file-size: 20MB

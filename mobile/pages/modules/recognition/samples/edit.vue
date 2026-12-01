@@ -12,6 +12,7 @@ async function load(id) {
   try {
     const item = await getSample(id)
     form.speciesId = item.speciesId || ''
+    form.workAreaId = item.workAreaId || ''
     form.collectedAt = item.collectedAt || ''
     form.visibility = item.visibility
   } catch (error) {

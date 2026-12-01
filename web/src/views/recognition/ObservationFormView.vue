@@ -49,6 +49,11 @@ async function loadObservation() {
     latitude: item.latitude ?? '',
     locationSource: item.locationSource,
     publicRegion: item.publicRegion || '',
+    workAreaId: item.workAreaId || '',
+    executionId: item.executionId || '',
+    siteId: item.siteId || '',
+    flightId: item.flightId || '',
+    identifyTaskId: item.identifyTaskId || '',
     visibility: item.visibility,
     sampleIds: item.sampleIds
   })

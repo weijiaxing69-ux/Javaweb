@@ -98,6 +98,27 @@ class ObservationServiceTest {
     }
 
     @Test
+    void returnsExecutionReferencesForEditing() {
+        ObservationMapper observations = mock(ObservationMapper.class);
+        Observation stored = ownedObservation(301L, 42L, "DRAFT");
+        stored.setWorkAreaId(8L);
+        stored.setExecutionId(9L);
+        stored.setSiteId(10L);
+        stored.setFlightId(11L);
+        stored.setIdentifyTaskId(12L);
+        when(observations.findById(301L)).thenReturn(stored);
+        ObservationService service = service(observations);
+
+        ObservationVO result = service.get(301L, user(42L));
+
+        assertThat(result.workAreaId()).isEqualTo("8");
+        assertThat(result.executionId()).isEqualTo("9");
+        assertThat(result.siteId()).isEqualTo("10");
+        assertThat(result.flightId()).isEqualTo("11");
+        assertThat(result.identifyTaskId()).isEqualTo("12");
+    }
+
+    @Test
     void rejectsSubmitWithoutSampleOrTextEvidence() {
         ObservationMapper observations = mock(ObservationMapper.class);
         ObservationSampleMapper links = mock(ObservationSampleMapper.class);

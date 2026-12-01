@@ -7,6 +7,7 @@ public record SampleVO(
         String fileId,
         String mediaType,
         String speciesId,
+        String workAreaId,
         String reviewStatus,
         String visibility,
         LocalDateTime collectedAt,

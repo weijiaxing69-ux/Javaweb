@@ -30,7 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(SampleController.class)
+@WebMvcTest(controllers = SampleController.class, properties = "senzhi.recognition.enabled=true")
 @Import(ApiExceptionHandler.class)
 class SampleControllerTest {
 
@@ -89,7 +89,7 @@ class SampleControllerTest {
 
     private SampleVO sample() {
         return new SampleVO(
-                "81", "5", "IMAGE", "101", "PENDING", "PRIVATE",
+                "81", "5", "IMAGE", "101", null, "PENDING", "PRIVATE",
                 null, LocalDateTime.of(2026, 12, 1, 12, 0),
                 "/api/recognition/files/5/content");
     }

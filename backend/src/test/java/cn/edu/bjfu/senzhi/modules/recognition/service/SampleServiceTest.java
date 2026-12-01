@@ -81,6 +81,20 @@ class SampleServiceTest {
     }
 
     @Test
+    void returnsWorkAreaReferenceForEditing() {
+        SpeciesSampleMapper samples = mock(SpeciesSampleMapper.class);
+        SpeciesSample stored = sample(81L, 42L, "PRIVATE");
+        stored.setFileId(5L);
+        stored.setWorkAreaId(8L);
+        when(samples.findById(81L)).thenReturn(stored);
+        SampleService service = new SampleService(mock(FileRecordMapper.class), samples);
+
+        SampleVO result = service.get(81L, user(42L));
+
+        assertThat(result.workAreaId()).isEqualTo("8");
+    }
+
+    @Test
     void rejectsDeletingSampleLinkedToObservation() {
         SpeciesSampleMapper samples = mock(SpeciesSampleMapper.class);
         when(samples.findById(81L)).thenReturn(sample(81L, 42L, "PRIVATE"));

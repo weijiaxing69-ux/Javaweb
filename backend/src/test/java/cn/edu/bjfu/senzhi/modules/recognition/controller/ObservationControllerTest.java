@@ -30,7 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(ObservationController.class)
+@WebMvcTest(controllers = ObservationController.class, properties = "senzhi.recognition.enabled=true")
 @Import(ApiExceptionHandler.class)
 class ObservationControllerTest {
 
@@ -63,6 +63,7 @@ class ObservationControllerTest {
         given(observationService.submit(eq(301L), any())).willReturn(
                 new ObservationVO("301", "101", null, LocalDateTime.of(2026, 12, 1, 10, 0),
                         "林地", null, null, null, null, "MANUAL", null,
+                        null, null, null, null, null,
                         "PRIVATE", "SUBMITTED", List.of("81"), LocalDateTime.now()));
 
         mockMvc.perform(post("/api/recognition/observations")
@@ -99,6 +100,7 @@ class ObservationControllerTest {
         return new ObservationVO(
                 "301", "101", null, LocalDateTime.of(2026, 12, 1, 10, 0),
                 "林地", null, null, null, null, "MANUAL", null,
+                null, null, null, null, null,
                 "PRIVATE", "DRAFT", List.of("81"), LocalDateTime.now());
     }
 }

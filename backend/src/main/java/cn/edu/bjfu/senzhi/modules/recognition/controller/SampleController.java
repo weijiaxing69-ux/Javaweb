@@ -12,6 +12,7 @@ import cn.edu.bjfu.senzhi.modules.recognition.support.IdParser;
 import cn.edu.bjfu.senzhi.modules.recognition.vo.BatchDeleteResult;
 import cn.edu.bjfu.senzhi.modules.recognition.vo.SampleVO;
 import jakarta.validation.Valid;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 @RequestMapping("/api/recognition/samples")
 public class SampleController {
 

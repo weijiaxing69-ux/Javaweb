@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 @RequestMapping("/api/recognition/files")
 public class FileController {
 

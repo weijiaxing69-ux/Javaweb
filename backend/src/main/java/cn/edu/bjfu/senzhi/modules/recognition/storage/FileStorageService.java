@@ -22,10 +22,12 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 public class FileStorageService {
 
     private final FileRecordMapper fileRecordMapper;

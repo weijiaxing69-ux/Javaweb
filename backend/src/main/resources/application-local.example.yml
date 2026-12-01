@@ -8,6 +8,8 @@ spring:
     init:
       mode: never
 senzhi:
+  recognition:
+    enabled: true
   integration:
     image:
       api-key: ${IMAGE_API_KEY:}

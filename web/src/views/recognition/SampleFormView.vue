@@ -23,6 +23,7 @@ async function load() {
   try {
     current.value = await getSample(route.params.sampleId)
     form.speciesId = current.value.speciesId || ''
+    form.workAreaId = current.value.workAreaId || ''
     form.collectedAt = current.value.collectedAt ? current.value.collectedAt.slice(0, 16) : ''
     form.visibility = current.value.visibility
   } catch (cause) {

@@ -20,11 +20,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@ConditionalOnProperty(prefix = "senzhi.recognition", name = "enabled", havingValue = "true")
 public class SampleService {
 
     private static final Set<String> VISIBILITIES = Set.of("PRIVATE", "ORG", "PUBLIC");
@@ -227,6 +229,7 @@ public class SampleService {
                 Long.toString(sample.getFileId()),
                 sample.getMediaType(),
                 sample.getSpeciesId() == null ? null : Long.toString(sample.getSpeciesId()),
+                sample.getWorkAreaId() == null ? null : Long.toString(sample.getWorkAreaId()),
                 sample.getReviewStatus(),
                 sample.getVisibility(),
                 sample.getCollectedAt(),
