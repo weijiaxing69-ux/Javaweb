@@ -163,7 +163,7 @@ Run: `git add backend/src/main/java backend/src/test/java; git commit -m "feat: 
   - `FileRelationService.link(long fileId, String targetType, long targetId, String usageCode, CurrentUser user): void`.
   - `FileRelationService.unlink(long fileId, String targetType, long targetId, String usageCode, CurrentUser user): void`.
 
-- [ ] **Step 1: 写文件类型失败测试**
+- [x] **Step 1: 写文件类型失败测试**
 
 测试 PNG、JPEG、WEBP、GIF、MP3、WAV 的合法签名；断言把 PNG 改名为 `.mp3` 时必须抛出 `415 UNSUPPORTED_MEDIA_TYPE`。
 
@@ -171,11 +171,11 @@ Run: `mvn -pl backend -Dtest=MediaTypeDetectorTest test`
 
 Expected: 因 `MediaTypeDetector` 不存在而失败。
 
-- [ ] **Step 2: 实现内容签名检测**
+- [x] **Step 2: 实现内容签名检测**
 
 读取文件头并返回受支持 MIME；未知类型返回 415，不信任浏览器提供的 Content-Type。
 
-- [ ] **Step 3: 写文件存储失败测试**
+- [x] **Step 3: 写文件存储失败测试**
 
 使用 JUnit `@TempDir` 和 Mockito 的 Mapper 断言：
 
@@ -190,23 +190,23 @@ Run: `mvn -pl backend -Dtest=FileStorageServiceTest test`
 
 Expected: 测试因 `FileStorageService` 不存在而失败。
 
-- [ ] **Step 4: 实现上传与鉴权读取**
+- [x] **Step 4: 实现上传与鉴权读取**
 
 文件写入 `${SENZHI_STORAGE_ROOT:./runtime/uploads}`；先写临时文件并计算摘要，再移动到最终名称并插入数据库，数据库失败时删除最终文件。
 
-- [ ] **Step 5: 实现 Controller**
+- [x] **Step 5: 实现 Controller**
 
 先写 MockMvc 失败测试，验证三条路径、multipart 字段名 `file`、二进制响应不套 JSON。随后实现 `/api/recognition/files`、`/api/recognition/files/{fileId}` 和 `/api/recognition/files/{fileId}/content`；内容接口返回二进制并使用数据库 MIME，严格检查当前用户。
 
 实现 `FileRelationService` 供专家申请、帖子、文章、问题、消息、架次和成果提交调用；多态 `targetType + targetId` 在服务层按白名单校验，不新增跨模块外键。
 
-- [ ] **Step 6: 运行文件测试和构建**
+- [x] **Step 6: 运行文件测试和构建**
 
 Run: `mvn -pl backend -Dtest=MediaTypeDetectorTest,FileStorageServiceTest,FileRelationServiceTest,FileControllerTest test`
 
 Expected: 所有测试 PASS。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add backend/src/main backend/src/test; git commit -m "feat: add recognition file storage"`
 

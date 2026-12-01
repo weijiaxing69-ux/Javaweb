@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.recognition.mapper.FileRecordMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO file_record
+            (uploaded_by, original_name, storage_key, mime_type, size_bytes, sha256, source_credit)
+        VALUES
+            (#{uploadedBy}, #{originalName}, #{storageKey}, #{mimeType}, #{sizeBytes}, #{sha256}, #{sourceCredit})
+    </insert>
+
+    <select id="findById" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.FileRecord">
+        SELECT id, uploaded_by, original_name, storage_key, mime_type, size_bytes, sha256,
+               source_credit, deleted_at, created_at
+        FROM file_record
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+</mapper>
