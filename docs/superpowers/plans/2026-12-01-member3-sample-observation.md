@@ -476,7 +476,7 @@ Run: `git add web; git commit -m "feat: add desktop observation workflow"`
 - Consumes: Task 2-4 REST contracts; `mobile/services/request.js`。
 - Produces: 八个可在 HBuilderX 打开的成员 3 页面及集中 API 封装。
 
-- [ ] **Step 1: 写页面清单检查**
+- [x] **Step 1: 写页面清单检查**
 
 `check-pages.mjs` 读取 `pages.json`，断言八个页面都已登记且对应 `.vue` 文件存在；缺失时以非零码退出。
 
@@ -484,19 +484,19 @@ Run: `node mobile/scripts/check-pages.mjs`
 
 Expected: 在页面尚未创建时失败并列出缺失项。
 
-- [ ] **Step 2: 实现移动请求封装**
+- [x] **Step 2: 实现移动请求封装**
 
 图片/音频上传使用 `uni.uploadFile`，业务 JSON 使用统一 `request`；API 地址只来自 `mobile/config/env.js`。
 
-- [ ] **Step 3: 实现样本页面**
+- [x] **Step 3: 实现样本页面**
 
 列表卡片支持分页、筛选和批量选择；详情展示媒体；新建/编辑支持拍摄或选择文件。
 
-- [ ] **Step 4: 实现观察页面**
+- [x] **Step 4: 实现观察页面**
 
 新建/编辑校验经纬度成对、允许待鉴定、选择本人样本；详情按状态显示提交按钮。
 
-- [ ] **Step 5: 登记页面并验证**
+- [x] **Step 5: 登记页面并验证**
 
 Run: `node mobile/scripts/check-pages.mjs`
 
@@ -506,7 +506,7 @@ Expected: 输出 `8 recognition pages verified`，退出码为 0。
 
 至少验证页面进入、上传失败提示和登录失效提示；截图或测试记录保存到组内测试材料，不提交运行时上传文件。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add mobile; git commit -m "feat: add mobile sample and observation workflow"`
 

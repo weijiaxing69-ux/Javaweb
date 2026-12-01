@@ -37,6 +37,38 @@
       }
     },
     {
+      "path": "pages/modules/recognition/samples/list",
+      "style": { "navigationBarTitleText": "样本列表" }
+    },
+    {
+      "path": "pages/modules/recognition/samples/detail",
+      "style": { "navigationBarTitleText": "样本详情" }
+    },
+    {
+      "path": "pages/modules/recognition/samples/create",
+      "style": { "navigationBarTitleText": "新建样本" }
+    },
+    {
+      "path": "pages/modules/recognition/samples/edit",
+      "style": { "navigationBarTitleText": "编辑样本" }
+    },
+    {
+      "path": "pages/modules/recognition/observations/list",
+      "style": { "navigationBarTitleText": "我的观察" }
+    },
+    {
+      "path": "pages/modules/recognition/observations/detail",
+      "style": { "navigationBarTitleText": "观察详情" }
+    },
+    {
+      "path": "pages/modules/recognition/observations/create",
+      "style": { "navigationBarTitleText": "新建观察" }
+    },
+    {
+      "path": "pages/modules/recognition/observations/edit",
+      "style": { "navigationBarTitleText": "编辑观察" }
+    },
+    {
       "path": "pages/modules/community/index",
       "style": {
         "navigationBarTitleText": "社区与专家服务"

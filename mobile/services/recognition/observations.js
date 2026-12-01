@@ -1,0 +1,70 @@
+import { request } from '../request.js'
+
+function queryString(params = {}) {
+  const query = []
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) {
+      query.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    }
+  })
+  return query.length ? `?${query.join('&')}` : ''
+}
+
+function nullable(value) {
+  return value === '' || value === undefined ? null : value
+}
+
+function payload(source) {
+  return {
+    ...source,
+    speciesId: nullable(source.speciesId),
+    workAreaId: nullable(source.workAreaId),
+    executionId: nullable(source.executionId),
+    siteId: nullable(source.siteId),
+    flightId: nullable(source.flightId),
+    identifyTaskId: nullable(source.identifyTaskId),
+    longitude: nullable(source.longitude),
+    latitude: nullable(source.latitude),
+    sampleIds: (source.sampleIds || []).map(String)
+  }
+}
+
+export function listObservations(params) {
+  return request(`/api/recognition/observations${queryString(params)}`)
+}
+
+export function getObservation(observationId) {
+  return request(`/api/recognition/observations/${encodeURIComponent(observationId)}`)
+}
+
+export function createObservation(data) {
+  return request('/api/recognition/observations', {
+    method: 'POST',
+    header: { 'Content-Type': 'application/json' },
+    data: payload(data)
+  })
+}
+
+export function updateObservation(observationId, data) {
+  return request(`/api/recognition/observations/${encodeURIComponent(observationId)}`, {
+    method: 'PATCH',
+    header: { 'Content-Type': 'application/json' },
+    data: payload(data)
+  })
+}
+
+export function submitObservation(observationId) {
+  return request(`/api/recognition/observations/${encodeURIComponent(observationId)}/submit`, { method: 'POST' })
+}
+
+export function deleteObservation(observationId) {
+  return request(`/api/recognition/observations/${encodeURIComponent(observationId)}`, { method: 'DELETE' })
+}
+
+export function batchDeleteObservations(ids) {
+  return request('/api/recognition/observations/batch-delete', {
+    method: 'POST',
+    header: { 'Content-Type': 'application/json' },
+    data: { ids }
+  })
+}
