@@ -45,29 +45,29 @@
 - Consumes: 现有 Java 17 target、Spring Boot 3.5.16、MyBatis 3.0.5。
 - Produces: 可在当前机器重复执行的 `java`、`javac`、`mvn` 命令。
 
-- [ ] **Step 1: 检查当前工具链**
+- [x] **Step 1: 检查当前工具链**
 
 Run: `java -version; javac -version; mvn -v`
 
 Expected: Java 17 或更高且 `mvn` 可执行。当前基线会显示 Java 8 且找不到 Maven，因此先修复，不要开始业务编码。
 
-- [ ] **Step 2: 安装或定位 JDK 17 与 Maven 3.9.x**
+- [x] **Step 2: 安装或定位 JDK 17 与 Maven 3.9.x**
 
 把 JDK 17 和 Maven 3.9.x 放到稳定本地目录，并把 `.vscode/settings.json`、`.vscode/tasks.json` 更新为真实路径；不得把未验证的旧路径继续留在配置中。
 
-- [ ] **Step 3: 验证后端基线**
+- [x] **Step 3: 验证后端基线**
 
 Run: `mvn -pl backend test`
 
 Expected: `BUILD SUCCESS`。
 
-- [ ] **Step 4: 验证前端基线**
+- [x] **Step 4: 验证前端基线**
 
 Run: `cd web; npm run build`
 
 Expected: Vite 输出 `built` 且进程退出码为 0。
 
-- [ ] **Step 5: 经用户同意初始化 Git**
+- [x] **Step 5: 经用户同意初始化 Git**
 
 Run: `git init; git add .; git commit -m "chore: initialize senzhi platform baseline"`
 
@@ -95,7 +95,7 @@ Expected: 初始提交不包含本地密钥、构建产物、依赖目录或上�
   - `ApiException` with `HttpStatus status`, `String code`, `String message`.
   - `IdParser.require(String raw, String field): Long` and `IdParser.optional(String raw, String field): Long`.
 
-- [ ] **Step 1: 写身份和 ID 失败测试**
+- [x] **Step 1: 写身份和 ID 失败测试**
 
 测试断言：
 
@@ -109,25 +109,25 @@ Run: `mvn -pl backend -Dtest=SessionCurrentUserProviderTest,IdParserTest test`
 
 Expected: 编译失败或测试因类型不存在而失败。
 
-- [ ] **Step 2: 实现 Session 身份与 ID 解析**
+- [x] **Step 2: 实现 Session 身份与 ID 解析**
 
 只读取 Global Constraints 中固定的三个 Session 属性；角色集合缺少时使用空集合，用户 ID 缺少时抛出未登录异常。
 
-- [ ] **Step 3: 写统一错误响应测试**
+- [x] **Step 3: 写统一错误响应测试**
 
 使用 MockMvc 断言 `ApiException(403, "FORBIDDEN", "无权访问该文件")` 返回 HTTP 403 和相同 `code/message`，`data` 为 `null`。
 
-- [ ] **Step 4: 实现异常处理**
+- [x] **Step 4: 实现异常处理**
 
 `@RestControllerAdvice` 处理 `ApiException`、参数校验失败、非法 JSON 和数据库完整性异常；成功响应继续使用 `ApiResponse`。
 
-- [ ] **Step 5: 运行测试**
+- [x] **Step 5: 运行测试**
 
 Run: `mvn -pl backend -Dtest=ApiExceptionHandlerTest,SessionCurrentUserProviderTest,IdParserTest test`
 
 Expected: 所有测试 PASS。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run: `git add backend/src/main/java backend/src/test/java; git commit -m "feat: add recognition identity and error foundation"`
 
