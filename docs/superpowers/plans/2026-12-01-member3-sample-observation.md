@@ -371,7 +371,7 @@ Run: `git add backend/src/main backend/src/test; git commit -m "feat: add observ
 - Consumes: Task 2-3 REST contracts; `web/src/api/http.js`。
 - Produces: `/recognition/samples`、`/recognition/samples/:sampleId`、`/recognition/samples/new`、`/recognition/samples/:sampleId/edit`。
 
-- [ ] **Step 1: 添加 Vitest 并写请求封装失败测试**
+- [x] **Step 1: 添加 Vitest 并写请求封装失败测试**
 
 测试断言：
 
@@ -383,29 +383,29 @@ Run: `cd web; npm install; npm test -- --run`
 
 Expected: 测试因 API 文件不存在而失败。
 
-- [ ] **Step 2: 实现 `files.js` 与 `samples.js`**
+- [x] **Step 2: 实现 `files.js` 与 `samples.js`**
 
 只封装请求，不复制后端权限逻辑；所有 ID 保持字符串。
 
-- [ ] **Step 3: 实现样本列表与详情**
+- [x] **Step 3: 实现样本列表与详情**
 
 列表提供查询、分页、全选本页、已选数量、批量删除、空数据提示；详情用受保护的内容 URL 展示图片或播放音频。
 
-- [ ] **Step 4: 实现样本新建与编辑**
+- [x] **Step 4: 实现样本新建与编辑**
 
 新建先上传文件再创建样本；待鉴定允许不选物种；失败时保留表单并显示服务端 message。
 
-- [ ] **Step 5: 注册路由并更新模块入口**
+- [x] **Step 5: 注册路由并更新模块入口**
 
 模块入口链接样本、观察和识别历史；识别历史链接留给成员 1。
 
-- [ ] **Step 6: 运行测试与构建**
+- [x] **Step 6: 运行测试与构建**
 
 Run: `cd web; npm test -- --run; npm run build`
 
 Expected: Vitest 全部 PASS，Vite 输出 `built`。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add web; git commit -m "feat: add desktop sample workflow"`
 
@@ -423,7 +423,7 @@ Run: `git add web; git commit -m "feat: add desktop sample workflow"`
 - Consumes: Task 4 REST contracts; Task 5 的样本选择与媒体展示方式。
 - Produces: 观察列表、详情、新建、编辑和提交页面。
 
-- [ ] **Step 1: 写观察请求失败测试**
+- [x] **Step 1: 写观察请求失败测试**
 
 断言提交调用 `POST /api/recognition/observations/{id}/submit`，经纬度空字符串转换为 `null`，样本 ID 保持字符串数组。
 
@@ -431,25 +431,25 @@ Run: `cd web; npm test -- --run`
 
 Expected: 新测试失败。
 
-- [ ] **Step 2: 实现观察请求封装**
+- [x] **Step 2: 实现观察请求封装**
 
 集中转换空字符串、分页参数和日期范围，不把错误吞掉。
 
-- [ ] **Step 3: 实现列表和详情**
+- [x] **Step 3: 实现列表和详情**
 
 展开显示状态、时间、生境、位置来源、样本媒体；只有 `DRAFT/RETURNED` 显示编辑和提交。
 
-- [ ] **Step 4: 实现新建和编辑**
+- [x] **Step 4: 实现新建和编辑**
 
 支持选择本人样本、待鉴定名称、经纬度成对校验、可见范围和错误提示；提交后跳转详情。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 Run: `cd web; npm test -- --run; npm run build`
 
 Expected: 所有测试 PASS，构建退出码为 0。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run: `git add web; git commit -m "feat: add desktop observation workflow"`
 
