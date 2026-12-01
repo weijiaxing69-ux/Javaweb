@@ -3,6 +3,7 @@ package cn.edu.bjfu.senzhi.modules.recognition.storage;
 import cn.edu.bjfu.senzhi.common.api.ApiException;
 import cn.edu.bjfu.senzhi.modules.recognition.entity.FileRecord;
 import cn.edu.bjfu.senzhi.modules.recognition.mapper.FileRecordMapper;
+import cn.edu.bjfu.senzhi.modules.recognition.mapper.SpeciesSampleMapper;
 import cn.edu.bjfu.senzhi.modules.recognition.security.CurrentUser;
 import cn.edu.bjfu.senzhi.modules.recognition.vo.FileInfoVO;
 import java.io.IOException;
@@ -28,13 +29,16 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileStorageService {
 
     private final FileRecordMapper fileRecordMapper;
+    private final SpeciesSampleMapper sampleMapper;
     private final MediaTypeDetector mediaTypeDetector;
     private final RecognitionStorageProperties properties;
 
     public FileStorageService(
             FileRecordMapper fileRecordMapper,
+            SpeciesSampleMapper sampleMapper,
             RecognitionStorageProperties properties) {
         this.fileRecordMapper = fileRecordMapper;
+        this.sampleMapper = sampleMapper;
         this.mediaTypeDetector = new MediaTypeDetector();
         this.properties = properties;
     }
@@ -108,7 +112,8 @@ public class FileStorageService {
 
     protected FileRecord requireReadable(long fileId, CurrentUser user) {
         FileRecord record = findRecord(fileId);
-        if (!user.isOwner(record.getUploadedBy())) {
+        if (!user.isOwner(record.getUploadedBy())
+                && sampleMapper.findApprovedPublicSampleByFileId(fileId) == null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "无权访问该文件");
         }
         return record;

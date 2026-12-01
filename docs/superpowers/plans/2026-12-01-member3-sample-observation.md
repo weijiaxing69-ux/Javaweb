@@ -238,7 +238,7 @@ Run: `git add backend/src/main backend/src/test; git commit -m "feat: add recogn
   - `SampleService.delete(long, CurrentUser): void`
   - `SampleService.batchDelete(List<Long>, CurrentUser): BatchDeleteResult`
 
-- [ ] **Step 1: 写样本权限与去重测试**
+- [x] **Step 1: 写样本权限与去重测试**
 
 断言：
 
@@ -253,31 +253,31 @@ Run: `mvn -pl backend -Dtest=SampleServiceTest,SampleControllerTest test`
 
 Expected: 测试因 `SampleService` 不存在而失败。
 
-- [ ] **Step 2: 实现样本创建**
+- [x] **Step 2: 实现样本创建**
 
 从 `FileRecord` 派生 MIME 和媒体类型，不信任前端 `mediaType`；在事务中写 `species_sample`，默认 `PENDING/PRIVATE`。
 
 同时为 `FileStorageService` 增加内容读取权限测试和实现：上传者始终可以读取；其他用户只有在样本为 `APPROVED + PUBLIC` 时才能读取对应媒体。
 
-- [ ] **Step 3: 实现查询与分页**
+- [x] **Step 3: 实现查询与分页**
 
 `SampleQuery` 接受字符串 ID，转换后传给 Mapper；服务端强制 `page >= 1` 且 `1 <= pageSize <= 100`，只查询当前用户可见记录。
 
-- [ ] **Step 4: 实现编辑、单条删除和批量删除**
+- [x] **Step 4: 实现编辑、单条删除和批量删除**
 
 编辑只允许创建者和未审核样本；删除使用 `deleted_at`；批量删除逐项处理并在外层事务中记录每一项结果。
 
-- [ ] **Step 5: 实现样本 Controller**
+- [x] **Step 5: 实现样本 Controller**
 
 先写 MockMvc 失败测试，断言 6 条路径、分页参数和批量删除响应。再按设计绑定请求，所有 ID 在服务端解析和校验。
 
-- [ ] **Step 6: 运行测试**
+- [x] **Step 6: 运行测试**
 
 Run: `mvn -pl backend -Dtest=SampleServiceTest test`
 
 Expected: 所有测试 PASS。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add backend/src/main backend/src/test; git commit -m "feat: add sample management"`
 

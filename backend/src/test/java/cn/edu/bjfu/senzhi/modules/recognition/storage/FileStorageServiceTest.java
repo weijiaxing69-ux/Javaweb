@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import cn.edu.bjfu.senzhi.common.api.ApiException;
 import cn.edu.bjfu.senzhi.modules.recognition.entity.FileRecord;
 import cn.edu.bjfu.senzhi.modules.recognition.mapper.FileRecordMapper;
+import cn.edu.bjfu.senzhi.modules.recognition.mapper.SpeciesSampleMapper;
 import cn.edu.bjfu.senzhi.modules.recognition.security.CurrentUser;
 import cn.edu.bjfu.senzhi.modules.recognition.vo.FileInfoVO;
 import java.nio.file.Files;
@@ -32,7 +33,7 @@ class FileStorageServiceTest {
             return 1;
         });
         RecognitionStorageProperties properties = properties();
-        FileStorageService service = new FileStorageService(mapper, properties);
+        FileStorageService service = new FileStorageService(mapper, mock(SpeciesSampleMapper.class), properties);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "original.png", "image/png",
                 new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3});
@@ -52,7 +53,7 @@ class FileStorageServiceTest {
     void deletesStoredFileWhenDatabaseInsertFails() throws Exception {
         FileRecordMapper mapper = mock(FileRecordMapper.class);
         when(mapper.insert(any())).thenThrow(new IllegalStateException("database down"));
-        FileStorageService service = new FileStorageService(mapper, properties());
+        FileStorageService service = new FileStorageService(mapper, mock(SpeciesSampleMapper.class), properties());
         MockMultipartFile file = new MockMultipartFile(
                 "file", "original.jpg", "image/jpeg",
                 new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1});
@@ -76,7 +77,7 @@ class FileStorageServiceTest {
         record.setStorageKey("media/secret.png");
         record.setMimeType("image/png");
         when(mapper.findById(9L)).thenReturn(record);
-        FileStorageService service = new FileStorageService(mapper, properties());
+        FileStorageService service = new FileStorageService(mapper, mock(SpeciesSampleMapper.class), properties());
 
         assertThatThrownBy(() -> service.openContent(9L, user(99L)))
                 .isInstanceOf(ApiException.class)

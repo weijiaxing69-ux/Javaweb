@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.recognition.mapper.SpeciesSampleMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO species_sample
+            (file_id, content_sha256, species_id, media_type, source_observation_id,
+             organization_id, work_area_id, created_by, collected_at, review_status, visibility)
+        VALUES
+            (#{fileId}, #{contentSha256}, #{speciesId}, #{mediaType}, #{sourceObservationId},
+             #{organizationId}, #{workAreaId}, #{createdBy}, #{collectedAt}, #{reviewStatus}, #{visibility})
+    </insert>
+
+    <select id="findById" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.SpeciesSample">
+        SELECT *
+        FROM species_sample
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="findByContentSha256" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.SpeciesSample">
+        SELECT *
+        FROM species_sample
+        WHERE content_sha256 = #{sha256} AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <select id="findApprovedPublicSampleByFileId" resultType="long">
+        SELECT id
+        FROM species_sample
+        WHERE file_id = #{fileId}
+          AND review_status = 'APPROVED'
+          AND visibility = 'PUBLIC'
+          AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <sql id="visibleWhere">
+        deleted_at IS NULL
+        AND (
+            created_by = #{criteria.userId}
+            OR (visibility = 'PUBLIC' AND review_status = 'APPROVED')
+            <if test="criteria.organizationId != null">
+                OR (visibility = 'ORG' AND organization_id = #{criteria.organizationId})
+            </if>
+        )
+        <if test="criteria.organizationOnly">
+            AND visibility = 'ORG'
+        </if>
+        <if test="criteria.speciesId != null">
+            AND species_id = #{criteria.speciesId}
+        </if>
+        <if test="criteria.mediaType != null and criteria.mediaType != ''">
+            AND media_type = #{criteria.mediaType}
+        </if>
+        <if test="criteria.reviewStatus != null and criteria.reviewStatus != ''">
+            AND review_status = #{criteria.reviewStatus}
+        </if>
+        <if test="criteria.unidentifiedOnly">
+            AND species_id IS NULL
+        </if>
+    </sql>
+
+    <select id="findPage" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.SpeciesSample">
+        SELECT *
+        FROM species_sample
+        WHERE <include refid="visibleWhere"/>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{criteria.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM species_sample
+        WHERE <include refid="visibleWhere"/>
+    </select>
+
+    <update id="update">
+        UPDATE species_sample
+        SET species_id = #{speciesId},
+            collected_at = #{collectedAt},
+            work_area_id = #{workAreaId},
+            visibility = #{visibility}
+        WHERE id = #{id}
+          AND created_by = #{createdBy}
+          AND review_status IN ('PENDING', 'RETURNED')
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE species_sample
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <select id="countObservationLinks" resultType="long">
+        SELECT COUNT(*) FROM observation_sample WHERE sample_id = #{sampleId}
+    </select>
+</mapper>
