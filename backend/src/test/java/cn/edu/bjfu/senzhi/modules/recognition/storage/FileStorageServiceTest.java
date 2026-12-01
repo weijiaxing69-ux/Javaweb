@@ -84,6 +84,27 @@ class FileStorageServiceTest {
                 .satisfies(error -> assertThat(((ApiException) error).getStatus().value()).isEqualTo(403));
     }
 
+    @Test
+    void allowsApprovedPublicSampleMediaForAnotherUser() throws Exception {
+        Path stored = tempDir.resolve("media");
+        Files.createDirectories(stored);
+        Files.writeString(stored.resolve("public.png"), "public");
+        FileRecordMapper files = mock(FileRecordMapper.class);
+        SpeciesSampleMapper samples = mock(SpeciesSampleMapper.class);
+        FileRecord record = new FileRecord();
+        record.setId(10L);
+        record.setUploadedBy(42L);
+        record.setStorageKey("media/public.png");
+        record.setMimeType("image/png");
+        when(files.findById(10L)).thenReturn(record);
+        when(samples.existsApprovedPublicSampleByFileId(10L)).thenReturn(true);
+        FileStorageService service = new FileStorageService(files, samples, properties());
+
+        StoredMedia media = service.openContent(10L, user(99L));
+
+        assertThat(media.path()).isEqualTo(stored.resolve("public.png"));
+    }
+
     private RecognitionStorageProperties properties() {
         RecognitionStorageProperties properties = new RecognitionStorageProperties();
         properties.setRoot(tempDir);

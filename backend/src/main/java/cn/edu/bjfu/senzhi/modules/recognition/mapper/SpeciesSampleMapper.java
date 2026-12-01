@@ -15,7 +15,7 @@ public interface SpeciesSampleMapper {
 
     SpeciesSample findByContentSha256(String sha256);
 
-    Long findApprovedPublicSampleByFileId(Long fileId);
+    boolean existsApprovedPublicSampleByFileId(Long fileId);
 
     List<SpeciesSample> findPage(@Param("criteria") SampleCriteria criteria, @Param("limit") long limit);
 

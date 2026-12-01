@@ -113,7 +113,7 @@ public class FileStorageService {
     protected FileRecord requireReadable(long fileId, CurrentUser user) {
         FileRecord record = findRecord(fileId);
         if (!user.isOwner(record.getUploadedBy())
-                && sampleMapper.findApprovedPublicSampleByFileId(fileId) == null) {
+                && !sampleMapper.existsApprovedPublicSampleByFileId(fileId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "无权访问该文件");
         }
         return record;

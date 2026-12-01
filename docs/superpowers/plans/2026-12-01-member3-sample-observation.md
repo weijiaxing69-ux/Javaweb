@@ -522,23 +522,23 @@ Run: `git add mobile; git commit -m "feat: add mobile sample and observation wor
 - Consumes: Task 1-7 的实现和成员 1/2 提供的 Session/物种接口。
 - Produces: 可复现的成员 3 演示步骤、失败样例和未完成依赖清单。
 
-- [ ] **Step 1: 文档化真实接口合同**
+- [x] **Step 1: 文档化真实接口合同**
 
 逐一记录上传、文件读取、样本 6 条路径、观察 7 条路径的请求、响应、权限和失败状态；标为“已实现/已联调”，未联调不得标完成。
 
-- [ ] **Step 2: 运行完整后端验证**
+- [x] **Step 2: 运行完整后端验证**
 
 Run: `mvn -pl backend test; mvn -pl backend package`
 
 Expected: 测试和打包均为 `BUILD SUCCESS`。
 
-- [ ] **Step 3: 运行桌面端验证**
+- [x] **Step 3: 运行桌面端验证**
 
 Run: `cd web; npm test -- --run; npm run build`
 
 Expected: 所有测试 PASS，Vite 输出 `built`。
 
-- [ ] **Step 4: 运行移动端结构验证**
+- [x] **Step 4: 运行移动端结构验证**
 
 Run: `node mobile/scripts/check-pages.mjs`
 
@@ -554,11 +554,11 @@ Expected: 八个页面全部存在并已登记。
 - 创建观察、关联样本、提交后状态为 `SUBMITTED`。
 - 非本人 Session 无法读取私有文件和记录。
 
-- [ ] **Step 6: 记录外部阻塞**
+- [x] **Step 6: 记录外部阻塞**
 
 如果成员 1 的 Session 或成员 2 的物种查询仍未实现，把对应接口标为“未联调”，附失败响应和所需合同，不得用临时安全旁路冒充完成。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Run: `git add docs README.md; git commit -m "docs: record member three API and verification"`
 

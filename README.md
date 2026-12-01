@@ -67,4 +67,25 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 
 图像和声音识别优先由 Java 调用外部 API，不强制依赖 Python。密钥与数据库密码放服务端本地配置，不放前端或提交 Git。
 
-当前工程是开发骨架，已有模块入口、健康检查和 Servlet/JSP 示例；设计资料不代表业务已实现。本次仅整理文件，未重新验证全工程构建或启动。各子工程的 README 保留具体运行说明。
+当前工程保留模块入口、健康检查和 Servlet/JSP 示例；成员 3 的文件、样本与观察业务已实现并通过自动化测试。其他模块仍由对应成员继续开发。各子工程的 README 保留具体运行说明。
+
+## 成员 3：文件、样本与观察
+
+`modules/recognition` 已实现文件上传、样本管理、个人观察、批量删除和观察提交的桌面端与移动端骨架。接口合同见 `docs/member3/接口合同.md`，测试边界见 `docs/member3/测试记录.md`，实施计划见 `docs/superpowers/plans/2026-12-01-member3-sample-observation.md`。
+
+启动真实业务前需要：
+
+1. 按 `database/schema` 顺序初始化 MySQL。
+2. 由成员 1 写入约定的 Session 键：`senzhi.auth.userId`、`senzhi.auth.organizationId`、`senzhi.auth.roles`。
+3. 配置 `backend/src/main/resources/application-local.yml`，不要把该文件提交到 Git。
+
+验证命令：
+
+```powershell
+mvn -pl backend test
+cd web
+npm test
+npm run build
+cd ..
+node mobile/scripts/check-pages.mjs
+```

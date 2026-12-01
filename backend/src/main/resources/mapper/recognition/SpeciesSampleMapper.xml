@@ -25,14 +25,15 @@
         LIMIT 1
     </select>
 
-    <select id="findApprovedPublicSampleByFileId" resultType="long">
-        SELECT id
-        FROM species_sample
-        WHERE file_id = #{fileId}
-          AND review_status = 'APPROVED'
-          AND visibility = 'PUBLIC'
-          AND deleted_at IS NULL
-        LIMIT 1
+    <select id="existsApprovedPublicSampleByFileId" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM species_sample
+            WHERE file_id = #{fileId}
+              AND review_status = 'APPROVED'
+              AND visibility = 'PUBLIC'
+              AND deleted_at IS NULL
+        )
     </select>
 
     <sql id="visibleWhere">
