@@ -5,12 +5,12 @@
   "[java]": {
     "editor.tabSize": 4
   },
-  "java.jdt.ls.java.home": "D:/jdk/jdk-24.0.2",
-  "java.import.maven.java.home": "D:/jdk/jdk-24.0.2",
+  "java.jdt.ls.java.home": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2",
+  "java.import.maven.java.home": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2",
   "java.configuration.runtimes": [
     {
-      "name": "JavaSE-24",
-      "path": "D:/jdk/jdk-24.0.2",
+      "name": "JavaSE-17",
+      "path": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2",
       "default": true
     }
   ],
@@ -21,11 +21,11 @@
     "**/dist/**",
     "**/runtime/**"
   ],
-  "maven.executable.path": "D:/maven/apache-maven-3.9.16/bin/mvn.cmd",
+  "maven.executable.path": "D:/桌面/java web/课设/.tools/maven-3.9.11/apache-maven-3.9.11/bin/mvn.cmd",
   "maven.terminal.useJavaHome": true,
   "terminal.integrated.env.windows": {
-    "JAVA_HOME": "D:/jdk/jdk-24.0.2",
-    "Path": "D:/jdk/jdk-24.0.2/bin;D:/maven/apache-maven-3.9.16/bin;D:/nodejs;${env:Path}"
+    "JAVA_HOME": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2",
+    "Path": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2/bin;D:/桌面/java web/课设/.tools/maven-3.9.11/apache-maven-3.9.11/bin;C:/Program Files/nodejs;${env:Path}"
   },
   "files.exclude": {
     "**/.idea": true,
