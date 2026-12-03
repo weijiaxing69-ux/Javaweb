@@ -1,0 +1,62 @@
+{
+  "name": "森知平台",
+  "appid": "",
+  "description": "森知课程设计移动端",
+  "versionName": "1.2.0",
+  "versionCode": "120",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true,
+    "modules": {
+      "Geolocation": {}
+    },
+    "distribute": {
+      "android": {
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>"
+        ]
+      },
+      "ios": {
+        "privacyDescription": {
+          "NSLocationWhenInUseUsageDescription": "在编辑作业区时，由用户主动获取当前位置作为区域中心。",
+          "NSLocalNetworkUsageDescription": "连接同一局域网内的森知课设服务。"
+        }
+      },
+      "sdkConfigs": {
+        "geolocation": {
+          "system": {
+            "__platform__": [
+              "ios",
+              "android"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "h5": {
+    "title": "森知平台"
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": true
+    },
+    "usingComponents": true,
+    "permission": {
+      "scope.userLocation": {
+        "desc": "由用户主动获取当前位置作为作业区中心"
+      }
+    },
+    "requiredPrivateInfos": [
+      "getLocation"
+    ]
+  },
+  "uniStatistics": {
+    "enable": false
+  }
+}

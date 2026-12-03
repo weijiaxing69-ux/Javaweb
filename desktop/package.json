@@ -1,0 +1,90 @@
+{
+  "name": "senzhi-desktop",
+  "version": "1.1.0",
+  "description": "森知野生动植物识别与知识服务平台 Windows 桌面应用",
+  "author": "森知课设小组",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test scripts/server.test.cjs",
+    "prepare:resources": "node scripts/prepare.cjs",
+    "start": "electron .",
+    "pack": "npm run prepare:resources && electron-builder --win dir",
+    "dist": "npm run prepare:resources && electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "cn.edu.bjfu.senzhi.desktop",
+    "electronDist": "node_modules/electron/dist",
+    "productName": "森知平台",
+    "artifactName": "Senzhi-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "server.cjs",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/web",
+        "to": "web"
+      },
+      {
+        "from": "resources/backend",
+        "to": "backend"
+      },
+      {
+        "from": "resources/jre",
+        "to": "jre"
+      },
+      {
+        "from": "resources/database",
+        "to": "database"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signExecutable": false
+    },
+    "nsis": {
+      "artifactName": "Senzhi-${version}-${arch}-Setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "森知平台",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052"
+    },
+    "portable": {
+      "artifactName": "Senzhi-${version}-${arch}-Portable.${ext}",
+      "requestExecutionLevel": "user"
+    }
+  }
+}

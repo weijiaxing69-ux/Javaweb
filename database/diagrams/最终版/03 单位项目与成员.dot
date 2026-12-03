@@ -1,0 +1,35 @@
+digraph ER {
+graph [rankdir=LR, splines=polyline, nodesep=0.28, ranksep=0.55, margin=0.15, pad=0.2, outputorder=edgesfirst];
+node [fontname="Microsoft YaHei", fontsize=12, fixedsize=true, margin=0, color=black];
+edge [fontname="Microsoft YaHei", fontsize=11, arrowhead=none, color=black];
+E0 [label="单位",shape=box,width=4.65,height=2.8];
+E1 [label="单位成员",shape=box,width=4.65,height=2.8];
+E2 [label="项目",shape=box,width=4.65,height=2.8];
+E3 [label="项目作业区",shape=box,width=4.65,height=2.8];
+E4 [label="用户",shape=box,width=1.85,height=0.55];
+E5 [label="作业区",shape=box,width=1.85,height=0.55];
+R007 [label="加入",shape=diamond,width=1.35,height=0.78];
+E4:e -> R007:w [label="1",minlen=1];
+R007:e -> E1:w [label="0..n",minlen=1];
+R008 [label="包含成员",shape=diamond,width=1.35,height=0.78];
+E0:e -> R008:w [label="1",minlen=1];
+R008:e -> E1:w [label="0..n",minlen=1];
+R009 [label="组织",shape=diamond,width=1.35,height=0.78];
+E0:e -> R009:w [label="1",minlen=1];
+R009:e -> E2:w [label="0..n",minlen=1];
+R010 [label="负责项目",shape=diamond,width=1.35,height=0.78];
+E4:e -> R010:w [label="1",minlen=1];
+R010:e -> E2:w [label="0..n",minlen=1];
+R011 [label="管理",shape=diamond,width=1.35,height=0.78];
+E0:e -> R011:w [label="1",minlen=1];
+R011:e -> E5:w [label="0..n",minlen=1];
+R012 [label="负责区域",shape=diamond,width=1.35,height=0.78];
+E4:e -> R012:w [label="1",minlen=1];
+R012:e -> E5:w [label="0..n",minlen=1];
+R013 [label="覆盖",shape=diamond,width=1.35,height=0.78];
+E2:e -> R013:w [label="1",minlen=1];
+R013:e -> E3:w [label="0..n",minlen=1];
+R014 [label="纳入项目",shape=diamond,width=1.35,height=0.78];
+E5:e -> R014:w [label="1",minlen=1];
+R014:e -> E3:w [label="0..n",minlen=1];
+}

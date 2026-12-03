@@ -1,0 +1,15 @@
+export const labels = { ACTIVE:'有效',DISABLED:'停用',DRAFT:'草稿',ARCHIVED:'归档',PENDING_ACCEPT:'待接收',PENDING_START:'待开始',RUNNING:'进行中',PENDING_REVIEW:'待验收',NEEDS_CORRECTION:'需补正',COMPLETED:'已完成',CANCELLED:'已取消',GROUND:'地面走查',DRONE:'无人机巡查',LOW:'低',NORMAL:'普通',HIGH:'高',MANAGER:'管理者',WORKER:'作业人员',PENDING:'待接收',ACCEPTED:'已接收',REJECTED:'已拒收' }
+const f=(key,label,type='text',extra={})=>({key,label,type,...extra})
+const org=f('organizationId','所属单位','select',{source:'organizations',required:true})
+const user=(key,label)=>f(key,label,'select',{source:'users',required:true})
+const name=f('name','名称','text',{required:true,max:160})
+const status=(items)=>f('status','状态','select',{items})
+export const schemas={
+  organizations:{title:'单位',fields:[name,f('description','简介','textarea'),status(['ACTIVE','DISABLED'])],columns:['name','status','createdAt']},
+  projects:{title:'项目',fields:[org,user('managerId','负责人'),name,f('description','调查目标','textarea'),f('workAreaIds','关联作业区','multiple',{source:'work-areas'}),status(['ACTIVE','ARCHIVED'])],columns:['name','organizationId','managerId','status']},
+  'work-areas':{title:'作业区',fields:[org,user('managerId','负责人'),name,f('habitat','生境','textarea',{required:true}),f('adminRegion','行政区','text',{required:true}),f('centerLongitude','中心经度','number',{required:true,min:-180,max:180}),f('centerLatitude','中心纬度','number',{required:true,min:-90,max:90}),f('boundary','空间边界','boundary',{required:true}),status(['DRAFT','ACTIVE','DISABLED'])],columns:['name','organizationId','adminRegion','boundaryVersion','taskCount','status']},
+  subareas:{title:'分区',fields:[f('workAreaId','父作业区','select',{source:'work-areas',required:true}),user('managerId','负责人'),f('code','区内编号','text',{required:true,max:40}),name,f('boundary','空间边界','boundary',{required:true}),f('confirmOverlap','已核实并确认与其他分区重叠','checkbox'),status(['ACTIVE','DISABLED'])],columns:['code','name','workAreaId','boundaryVersion','status']},
+  tasks:{title:'调查任务',fields:[f('projectId','所属项目','select',{source:'projects',required:true}),f('workAreaId','作业区','select',{source:'work-areas',required:true}),f('subareaId','分区（留空为整个作业区）','select',{source:'subareas'}),user('leaderId','负责人'),f('taskNo','任务编号','text',{required:true,max:48}),name,f('method','执行方式','select',{items:['GROUND','DRONE'],required:true}),f('priority','优先级','select',{items:['LOW','NORMAL','HIGH']}),f('targetSpeciesId','目标物种ID（留空为待鉴定）'),f('startsAt','开始时间','datetime-local',{required:true}),f('endsAt','结束时间','datetime-local',{required:true}),f('objective','调查目标及要求','textarea',{required:true})],columns:['taskNo','name','projectId','method','status','startsAt']},
+  members:{title:'单位成员',fields:[org,user('userId','账号'),f('duty','职责','select',{items:['WORKER','MANAGER'],required:true}),status(['ACTIVE','DISABLED'])],columns:['userId','duty','status','joinedAt']}
+}
+export const fieldNames={taskCount:'任务数量',name:'名称',status:'状态',createdAt:'创建时间',organizationId:'单位',managerId:'负责人',adminRegion:'行政区',boundaryVersion:'边界版本',code:'编号',workAreaId:'作业区',taskNo:'任务编号',projectId:'项目',method:'执行方式',startsAt:'开始时间',userId:'成员',duty:'职责',joinedAt:'加入时间'}

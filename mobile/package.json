@@ -1,0 +1,29 @@
+{
+  "name": "senzhi-mobile",
+  "version": "1.2.0",
+  "type": "module",
+  "private": true,
+  "description": "森知移动端，支持uni-app CLI与HBuilderX",
+  "scripts": {
+    "dev:h5": "node scripts/run.cjs dev h5",
+    "build:h5": "node scripts/run.cjs build h5",
+    "build:app": "node scripts/run.cjs build app",
+    "build:mp-weixin": "node scripts/run.cjs build mp-weixin",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030420261029002",
+    "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
+    "@dcloudio/uni-components": "3.0.0-5030420261029002",
+    "@dcloudio/uni-h5": "3.0.0-5030420261029002",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030420261029002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
+    "vite": "5.2.8"
+  }
+}

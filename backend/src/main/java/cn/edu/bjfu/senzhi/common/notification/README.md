@@ -1,0 +1,3 @@
+# 公共通知
+
+NotificationService使用唯一notification表；send参与调用方事务，list仅返回接收人的通知，read同时校验接收人。成员5分派、取消和拒收均调用本服务。identity/InboxController提供分页未读查询和标已读，桌面NotificationBell展示最近未读提醒。

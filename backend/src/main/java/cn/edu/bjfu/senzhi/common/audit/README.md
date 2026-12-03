@@ -1,0 +1,3 @@
+# 公共操作日志
+
+OperationAuditService统一写operation_log。success/batch参与业务事务，failure使用独立事务，避免回滚丢失失败记录；不保存请求体、口令或完整敏感坐标。ApiErrors处理模块异常并调用失败日志。管理员可通过/api/identity/operation-logs分页查询；非管理员返回403。business_history仍由各业务模块记录状态与快照。
