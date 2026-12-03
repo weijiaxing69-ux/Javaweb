@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File scripts/windows/mysql-stop.ps1
 移动端 HBuilderX 5.38：
 
 - 安装目录：`D:\senzhi-tools\HBuilderX\dist\HBuilderX`
-- 桌面快捷方式：`HBuilderX 5.38`
+- 桌面快捷方式：`HBuilder X`
 - 打开工程时选择当前仓库的 `mobile/` 目录。
 
 设计方案、ER 图、成员分工、接口规范、环境工具汇总、参考数据和资料生成脚本已移到同级的 [项目资料（非代码）](../项目资料（非代码）/)，均保留原文件。
