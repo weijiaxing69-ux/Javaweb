@@ -12,7 +12,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const form = reactive({ subjectId: '', predicate: '', objectId: '', source: '', reviewStatus: 'PENDING' })
-const filters = reactive({ page: 1, pageSize: 20, reviewStatus: '' })
+const filters = reactive({ page: 1, pageSize: 20, reviewStatus: 'APPROVED' })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.pageSize)))
 
 async function loadEntities() {
@@ -128,7 +128,7 @@ onMounted(() => {
 
     <form class="toolbar" @submit.prevent="search">
       <select v-if="canReview" v-model="filters.reviewStatus" aria-label="关系审核状态" @change="search">
-        <option value="">全部审核状态</option>
+        <option value="">全部（含待审）</option>
         <option value="PENDING">待审核</option>
         <option value="APPROVED">已通过</option>
         <option value="RETURNED">已退回</option>

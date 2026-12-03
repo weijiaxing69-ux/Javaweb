@@ -18,7 +18,7 @@ const filters = reactive({
   keyword: '',
   category: '',
   taxonId: String(route.query.taxonId || ''),
-  reviewStatus: '',
+  reviewStatus: 'APPROVED',
   page: 1,
   pageSize: 20
 })
@@ -93,7 +93,7 @@ watch(() => route.query.taxonId, value => {
     <div class="panel-heading">
       <div>
         <h2>物种图鉴</h2>
-        <p class="hint">按名称、分类和类别检索物种档案。未审核的档案仅维护人、专家和管理员可见。</p>
+        <p class="hint">按名称、分类和类别检索已通过审核的物种档案；待审内容仅在明确筛选后供维护人员查看。</p>
       </div>
       <RouterLink v-if="canCreate" class="button" to="/knowledge/species/new">新建物种档案</RouterLink>
     </div>
@@ -112,9 +112,9 @@ watch(() => route.query.taxonId, value => {
         <option v-for="item in taxonOptions" :key="item.id" :value="item.id">{{ item.nameZh }}（{{ item.scientificName }}）</option>
       </select>
       <select v-if="canReview" v-model="filters.reviewStatus" aria-label="审核状态" @change="search">
-        <option value="">全部审核状态</option>
-        <option value="PENDING">待审核</option>
+        <option value="">全部（含待审）</option>
         <option value="APPROVED">已通过</option>
+        <option value="PENDING">待审核</option>
         <option value="RETURNED">已退回</option>
       </select>
       <button>查询</button>
@@ -125,6 +125,7 @@ watch(() => route.query.taxonId, value => {
       <div v-if="!rows.length" class="empty">暂无符合条件的物种档案</div>
       <div v-else class="species-grid">
         <article v-for="row in rows" :key="row.id" class="species-card">
+          <img v-if="row.imageUrl" class="species-photo" :src="row.imageUrl" :alt="`${row.nameZh}（${row.scientificName}）`" />
           <div class="card-top">
             <span class="tag">{{ categoryLabels[row.category] || row.category }}</span>
             <span class="badge" :class="'status-' + String(row.reviewStatus).toLowerCase()">{{ reviewLabels[row.reviewStatus] || row.reviewStatus }}</span>

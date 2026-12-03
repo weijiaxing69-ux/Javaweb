@@ -6,8 +6,13 @@ import cn.edu.bjfu.senzhi.modules.knowledge.service.ChatService;
 import cn.edu.bjfu.senzhi.modules.knowledge.service.GraphService;
 import cn.edu.bjfu.senzhi.modules.knowledge.service.KnowledgeService;
 import jakarta.servlet.http.*;
+import java.time.Duration;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -91,6 +96,15 @@ public class KnowledgeController {
     @GetMapping("/species/{speciesId}")
     public Object speciesDetail(@PathVariable long speciesId,HttpServletRequest request) {
         return ApiResponse.ok(knowledge.detail(identity.current(request.getSession(false)),"species",speciesId));
+    }
+
+    @GetMapping("/species/{speciesId}/image")
+    public ResponseEntity<Resource> speciesImage(@PathVariable long speciesId,HttpServletRequest request) {
+        Resource image=knowledge.speciesImage(identity.current(request.getSession(false)),speciesId);
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+            .contentType(MediaType.IMAGE_JPEG)
+            .body(image);
     }
 
     @PostMapping("/species")

@@ -199,7 +199,7 @@ watch(selectedId, id => loadDetail(id))
             <span v-else>{{ selected.path.map(item => item.nameZh).join(' / ') }}</span>
           </dd>
           <dt>直接下级</dt><dd>{{ selected.childCount }} 个</dd>
-          <dt>关联物种</dt><dd>{{ selected.speciesCount }} 个</dd>
+          <dt>直接挂载物种</dt><dd>{{ selected.speciesCount }} 个</dd>
           <dt>排序号</dt><dd>{{ selected.sortNo }}</dd>
           <dt>来源</dt><dd class="pre">{{ selected.source }}</dd>
           <dt>更新时间</dt><dd>{{ dateText(selected.updatedAt) }}</dd>

@@ -68,9 +68,13 @@ onMounted(load)
       <p v-if="!rows.length" class="empty">还没有收藏任何物种。</p>
       <div v-else class="table-wrap">
         <table>
-          <thead><tr><th>中文名</th><th>学名</th><th>类别</th><th>审核状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>图片</th><th>中文名</th><th>学名</th><th>类别</th><th>审核状态</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="row in rows" :key="row.id">
+              <td>
+                <img v-if="row.imageUrl" class="favorite-thumb" :src="row.imageUrl" :alt="`${row.nameZh}（${row.scientificName}）`" />
+                <span v-else class="muted">—</span>
+              </td>
               <td><RouterLink :to="`/knowledge/species/${row.speciesId}`">{{ row.nameZh }}</RouterLink></td>
               <td><em>{{ row.scientificName }}</em></td>
               <td>{{ categoryLabels[row.category] || row.category }}</td>

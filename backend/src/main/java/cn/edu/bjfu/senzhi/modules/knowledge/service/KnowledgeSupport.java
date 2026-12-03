@@ -37,6 +37,13 @@ public class KnowledgeSupport {
         return value.replaceAll("([a-z0-9])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);
     }
 
+    public static String slug(String value) {
+        String slug=String.valueOf(value==null?"":value).toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9]+","-").replaceAll("(^-+|-+$)","");
+        if(slug.isEmpty()) throw ApiException.bad("学名无法生成图片标识");
+        return slug;
+    }
+
     public static String camel(String value) {
         StringBuilder result=new StringBuilder();
         boolean upper=false;

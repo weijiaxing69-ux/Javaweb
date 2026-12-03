@@ -162,7 +162,7 @@ public class GraphService {
         Map<String,Object> entity=ensureSpeciesEntity(species);
         long entityId=KnowledgeSupport.id(entity.get("id"));
         List<Map<String,Object>> relationRows=db.relationsForEntity(entityId);
-        if(!canReview(actor)) relationRows=relationRows.stream()
+        relationRows=relationRows.stream()
             .filter(row->"APPROVED".equals(String.valueOf(row.get("review_status")))).toList();
         Set<Long> nodeIds=new LinkedHashSet<>();
         nodeIds.add(entityId);
@@ -173,7 +173,7 @@ public class GraphService {
         Map<Long,Map<String,Object>> nodesById=new LinkedHashMap<>();
         for(Map<String,Object> row:db.entitiesByIds(new ArrayList<>(nodeIds))) {
             long nodeId=KnowledgeSupport.id(row.get("id"));
-            if(nodeId==entityId||canReview(actor)||db.entityVisible(nodeId,actor.id(),false)>0) {
+            if(nodeId==entityId||db.entityVisible(nodeId,actor.id(),false)>0) {
                 nodesById.put(nodeId,support.output(row));
             }
         }

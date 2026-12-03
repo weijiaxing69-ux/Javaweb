@@ -95,6 +95,10 @@ onMounted(load)
     <p v-if="loading" role="status">正在读取物种档案…</p>
 
     <template v-else-if="species">
+      <figure v-if="species.imageUrl" class="species-cover">
+        <img :src="species.imageUrl" :alt="`${species.nameZh}（${species.scientificName}）`" />
+        <figcaption>图片来源：Wikimedia Commons；作者与许可见后端 species-images/sources.json</figcaption>
+      </figure>
       <section class="species-hero">
         <div>
           <div class="card-top">
@@ -105,9 +109,9 @@ onMounted(load)
           <em class="scientific">{{ species.scientificName }}</em>
         </div>
         <div class="count-grid">
-          <div><strong>{{ counts.imageCount ?? 0 }}</strong><span>图片</span></div>
-          <div><strong>{{ counts.audioCount ?? 0 }}</strong><span>音频</span></div>
-          <div><strong>{{ counts.sampleCount ?? 0 }}</strong><span>样本</span></div>
+          <div><strong>{{ counts.imageCount ?? 0 }}</strong><span>样本图片</span></div>
+          <div><strong>{{ counts.audioCount ?? 0 }}</strong><span>音频样本</span></div>
+          <div><strong>{{ counts.sampleCount ?? 0 }}</strong><span>样本记录</span></div>
         </div>
       </section>
 

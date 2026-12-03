@@ -13,8 +13,8 @@ const error = ref('')
 onMounted(async () => {
   loading.value = true
   const results = await Promise.allSettled([
-    knowledge('/species?pageSize=6'),
-    knowledge('/articles?pageSize=1'),
+    knowledge('/species?pageSize=6&reviewStatus=APPROVED'),
+    knowledge('/articles?pageSize=1&status=PUBLISHED'),
     knowledge('/favorites?pageSize=1'),
     knowledge('/chat-sessions?pageSize=1')
   ])
@@ -59,6 +59,7 @@ onMounted(async () => {
       </div>
       <div v-if="recent.length" class="species-grid">
         <RouterLink v-for="item in recent" :key="item.id" class="species-card" :to="`/knowledge/species/${item.id}`">
+          <img v-if="item.imageUrl" class="species-photo" :src="item.imageUrl" :alt="`${item.nameZh}（${item.scientificName}）`" />
           <span class="tag">{{ categoryLabels[item.category] || item.category }}</span>
           <strong>{{ item.nameZh }}</strong>
           <em>{{ item.scientificName }}</em>

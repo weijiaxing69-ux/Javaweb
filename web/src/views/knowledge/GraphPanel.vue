@@ -48,7 +48,7 @@ onMounted(async () => {
   <div class="kn-panel">
     <div class="toolbar">
       <RouterLink :to="`/knowledge/species/${route.params.id}`">← 返回物种详情</RouterLink>
-      <span class="hint">图中只展示已审核通过的知识关系；专家可以看到待审核关系。</span>
+      <span class="hint">图中只展示已审核通过的知识关系与公开节点。</span>
     </div>
     <h2>知识关系图</h2>
     <p v-if="error" class="error" role="alert">{{ error }}</p>

@@ -12,7 +12,7 @@
 | --- | --- |
 | 会话 | `POST/GET/DELETE /api/knowledge/session` |
 | 分类 | `GET /taxa`、`GET /taxa/tree`、`GET /taxa/{id}`、`POST /taxa`、`PATCH /taxa/{id}`、`DELETE /taxa/{id}` |
-| 物种 | `GET /species`、`GET /species/options`、`GET /species/{id}`、`POST /species`、`PATCH /species/{id}`、`DELETE /species/{id}` |
+| 物种 | `GET /species`、`GET /species/options`、`GET /species/{id}`、`GET /species/{id}/image`、`POST /species`、`PATCH /species/{id}`、`DELETE /species/{id}` |
 | 科普 | `GET /articles`、`GET /articles/{id}`、`POST /articles`、`PATCH /articles/{id}`、`POST /articles/{id}/submit`、`DELETE /articles/{id}` |
 | 收藏 | `GET /favorites`、`PUT /favorites/{speciesId}`、`DELETE /favorites/{speciesId}` |
 | 知识关系 | `GET /relations`、`POST /relations`、`PATCH /relations/{id}`、`DELETE /relations/{id}` |

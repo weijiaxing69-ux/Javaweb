@@ -8,6 +8,8 @@ import cn.edu.bjfu.senzhi.modules.knowledge.mapper.KnowledgeSql;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,6 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class KnowledgeService {
     public static final Map<String,String> RESOURCES=Map.of(
         "taxa","taxon","species","species","articles","article","relations","knowledge_relation");
+    static final String SPECIES_IMAGE_DIR="static/species-images/";
+    static final String SPECIES_IMAGE_PATH="/api/knowledge/species/%d/image";
     static final Set<String> RANKS=Set.of("KINGDOM","PHYLUM","CLASS","ORDER","FAMILY","GENUS","SPECIES","OTHER");
     static final Set<String> CATEGORIES=Set.of("ANIMAL","PLANT");
     static final Set<String> REVIEW=Set.of("PENDING","APPROVED","RETURNED");
@@ -62,8 +66,7 @@ public class KnowledgeService {
             }
             case "species" -> {
                 if(!canReview(actor)) {
-                    where.append(" AND (review_status='APPROVED' OR maintainer_id=#{args.actor})");
-                    args.put("actor",actor.id());
+                    where.append(" AND review_status='APPROVED'");
                 }
                 if(query.containsKey("taxonId")&&!query.get("taxonId").isBlank()) {
                     where.append(" AND taxon_id=#{args.taxonId}");args.put("taxonId",KnowledgeSupport.id(query.get("taxonId")));
@@ -108,7 +111,33 @@ public class KnowledgeService {
         int valid=(int)Math.min(page,Math.max(1,(total+size-1)/size));
         List<Map<String,Object>> rows=db.select(table,where.toString(),order(table),args,size,(valid-1)*size);
         if(table.equals("knowledge_relation")) enrichRelations(rows,actor);
+        if(table.equals("species")) addSpeciesImageUrls(rows,"id","scientific_name");
         return Map.of("items",support.output(rows),"total",total,"page",valid,"pageSize",size);
+    }
+
+    public Resource speciesImage(SessionIdentity.Principal actor,long id) {
+        Map<String,Object> row=db.species(id);
+        if(row==null||!canSeeSpecies(actor,row)) throw new ApiException(404,"物种不存在或尚未公开");
+        ClassPathResource image=speciesImageResource(row.get("scientific_name"));
+        if(image==null) throw new ApiException(404,"该物种暂无本地图片");
+        return image;
+    }
+
+    void addSpeciesImageUrls(List<Map<String,Object>> rows,String idKey,String scientificKey) {
+        for(Map<String,Object> row:rows) {
+            ClassPathResource image=speciesImageResource(row.get(scientificKey));
+            if(image!=null) row.put("image_url",String.format(SPECIES_IMAGE_PATH,KnowledgeSupport.id(row.get(idKey))));
+        }
+    }
+
+    ClassPathResource speciesImageResource(Object scientificName) {
+        try {
+            if(scientificName==null||String.valueOf(scientificName).isBlank()) return null;
+            ClassPathResource image=new ClassPathResource(SPECIES_IMAGE_DIR+KnowledgeSupport.slug(String.valueOf(scientificName))+".jpg");
+            return image.exists()?image:null;
+        } catch(RuntimeException ex) {
+            return null;
+        }
     }
 
     void addKeyword(StringBuilder where,Map<String,Object> args,Map<String,String> query,String clause) {
@@ -175,6 +204,7 @@ public class KnowledgeService {
         long total=db.favoriteCount(actor.id());
         int valid=(int)Math.min(page,Math.max(1,(total+size-1)/size));
         List<Map<String,Object>> rows=db.favorites(actor.id(),size,(valid-1)*size);
+        addSpeciesImageUrls(rows,"species_id","scientific_name");
         return Map.of("items",support.output(rows),"total",total,"page",valid,"pageSize",size);
     }
 
@@ -216,7 +246,17 @@ public class KnowledgeService {
                 children.add(node);
             }
         }
+        for(Map<String,Object> root:roots) aggregateSpeciesCount(root);
         return roots;
+    }
+
+    long aggregateSpeciesCount(Map<String,Object> node) {
+        long total=((Number)node.getOrDefault("speciesCount",0L)).longValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String,Object>> children=(List<Map<String,Object>>)node.get("children");
+        for(Map<String,Object> child:children) total+=aggregateSpeciesCount(child);
+        node.put("speciesCount",total);
+        return total;
     }
 
     public List<Map<String,Object>> speciesOptions() {
@@ -322,6 +362,9 @@ public class KnowledgeService {
         }
         Object taxonId=row.get("taxon_id");
         if(taxonId!=null) result.put("taxonPath",support.output(db.ancestors(Long.parseLong(taxonId.toString()))));
+        if(speciesImageResource(row.get("scientific_name"))!=null) {
+            result.put("imageUrl",String.format(SPECIES_IMAGE_PATH,id));
+        }
         if(actor!=null) {
             Map<String,Object> favorite=db.favorite(actor.id(),id);
             Object active=favorite==null?null:favorite.get("is_active");

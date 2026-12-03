@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { knowledge } from '../../../services/knowledge/index.js'
+import { getApiBaseUrl } from '../../../config/env.js'
 
 const session = ref(null)
 const credentials = ref({ username: '', password: '' })
@@ -31,6 +32,11 @@ const tabs = [
   ['chat', '知道问答']
 ]
 const canReview = computed(() => Boolean(session.value && (session.value.admin || session.value.roles?.includes('EXPERT'))))
+
+function imageSrc(path) {
+  if (!path) return ''
+  return /^https?:\/\//.test(path) ? path : getApiBaseUrl() + path
+}
 
 async function boot() {
   loading.value = true
@@ -99,7 +105,7 @@ function switchTab(tab) {
 }
 
 async function loadSpecies() {
-  const params = new URLSearchParams({ pageSize: 50 })
+  const params = new URLSearchParams({ pageSize: 50, reviewStatus: 'APPROVED' })
   if (keyword.value.trim()) params.set('keyword', keyword.value.trim())
   const result = await knowledge(`/species?${params}`)
   species.value = result.items
@@ -244,10 +250,11 @@ onShow(boot)
           <button class="small" @tap="back">← 返回图鉴</button>
           <view class="name">{{ selectedSpecies.nameZh }}</view>
           <view class="latin">{{ selectedSpecies.scientificName }}</view>
+          <image v-if="selectedSpecies.imageUrl" class="cover" :src="imageSrc(selectedSpecies.imageUrl)" mode="aspectFill" />
           <view class="chips">
             <text class="chip">{{ selectedSpecies.category === 'ANIMAL' ? '动物' : '植物' }}</text>
             <text class="chip">{{ selectedSpecies.reviewStatus === 'APPROVED' ? '已公开' : '待审核' }}</text>
-            <text class="chip">图片 {{ selectedSpecies.sampleCounts?.imageCount ?? 0 }}</text>
+            <text class="chip">样本图 {{ selectedSpecies.sampleCounts?.imageCount ?? 0 }}</text>
             <text class="chip">音频 {{ selectedSpecies.sampleCounts?.audioCount ?? 0 }}</text>
           </view>
           <button :disabled="saving" @tap="toggleFavorite">{{ selectedSpecies.favorited ? '取消收藏' : '收藏物种' }}</button>
@@ -264,6 +271,7 @@ onShow(boot)
           </view>
           <text class="hint">共 {{ speciesTotal }} 个可见物种</text>
           <view v-for="item in species" :key="item.id" class="card" @tap="openSpecies(item)">
+            <image v-if="item.imageUrl" class="thumb" :src="imageSrc(item.imageUrl)" mode="aspectFill" />
             <view class="row">
               <view class="name">{{ item.nameZh }}</view>
               <text class="chip">{{ item.category === 'ANIMAL' ? '动物' : '植物' }}</text>
@@ -336,6 +344,8 @@ onShow(boot)
 .search{display:flex;gap:12rpx;margin-bottom:16rpx}
 .search input{flex:1;height:80rpx;box-sizing:border-box;padding:16rpx;background:white;border-radius:10rpx;border:1rpx solid #c6d6ca}
 .card{padding:22rpx;background:white;border:1rpx solid #d4e1d7;border-radius:12rpx;margin:14rpx 0}
+.thumb{display:block;width:100%;height:260rpx;border-radius:10rpx;margin-bottom:14rpx;background:#eaf1ec}
+.cover{display:block;width:100%;height:420rpx;border-radius:12rpx;margin:16rpx 0;background:#eaf1ec}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12rpx}
 .name{font-size:32rpx;font-weight:600;color:#225d3e;margin:6rpx 0}
 .latin{font-size:26rpx;color:#5e7466;font-style:italic}

@@ -76,9 +76,9 @@ public interface KnowledgeMapper {
     int favoriteOn(@Param("user") long user,@Param("species") long species);
     @Update("UPDATE favorite SET is_active=0 WHERE user_id=#{user} AND species_id=#{species}")
     int favoriteOff(@Param("user") long user,@Param("species") long species);
-    @Select("SELECT f.id,f.user_id,f.species_id,f.is_active,f.created_at,s.name_zh,s.scientific_name,s.category,s.review_status FROM favorite f JOIN species s ON s.id=f.species_id WHERE f.user_id=#{user} AND f.is_active=1 AND s.deleted_at IS NULL AND (s.review_status='APPROVED' OR s.maintainer_id=#{user}) ORDER BY f.id DESC LIMIT #{size} OFFSET #{offset}")
+    @Select("SELECT f.id,f.user_id,f.species_id,f.is_active,f.created_at,s.name_zh,s.scientific_name,s.category,s.review_status FROM favorite f JOIN species s ON s.id=f.species_id WHERE f.user_id=#{user} AND f.is_active=1 AND s.deleted_at IS NULL AND s.review_status='APPROVED' ORDER BY f.id DESC LIMIT #{size} OFFSET #{offset}")
     List<Map<String,Object>> favorites(@Param("user") long user,@Param("size") int size,@Param("offset") int offset);
-    @Select("SELECT COUNT(*) FROM favorite f JOIN species s ON s.id=f.species_id WHERE f.user_id=#{user} AND f.is_active=1 AND s.deleted_at IS NULL AND (s.review_status='APPROVED' OR s.maintainer_id=#{user})")
+    @Select("SELECT COUNT(*) FROM favorite f JOIN species s ON s.id=f.species_id WHERE f.user_id=#{user} AND f.is_active=1 AND s.deleted_at IS NULL AND s.review_status='APPROVED'")
     long favoriteCount(@Param("user") long user);
 
     @Select("SELECT * FROM chat_message WHERE session_id=#{session} ORDER BY id")

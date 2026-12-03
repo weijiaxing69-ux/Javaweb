@@ -8,7 +8,7 @@ const rows = ref([])
 const total = ref(0)
 const loading = ref(true)
 const error = ref('')
-const filters = reactive({ keyword: '', mine: false, status: '', page: 1, pageSize: 20 })
+const filters = reactive({ keyword: '', mine: false, status: 'PUBLISHED', page: 1, pageSize: 20 })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.pageSize)))
 const canFilterStatus = computed(() => filters.mine || session.value?.admin)
 
@@ -34,6 +34,11 @@ async function load() {
 function search() {
   filters.page = 1
   load()
+}
+
+function toggleMine() {
+  filters.status = filters.mine ? '' : 'PUBLISHED'
+  search()
 }
 
 function canEdit(row) {
@@ -62,9 +67,9 @@ onMounted(load)
 
     <form class="toolbar" @submit.prevent="search">
       <input v-model="filters.keyword" aria-label="文章关键词" placeholder="标题或正文关键词" />
-      <label class="inline"><input v-model="filters.mine" type="checkbox" @change="search" />只看我的文章</label>
+      <label class="inline"><input v-model="filters.mine" type="checkbox" @change="toggleMine" />只看我的文章</label>
       <select v-if="canFilterStatus" v-model="filters.status" aria-label="文章状态" @change="search">
-        <option value="">全部状态</option>
+        <option value="">全部（含未发布）</option>
         <option v-for="(label, value) of articleStatusLabels" :key="value" :value="value">{{ label }}</option>
       </select>
       <button>查询</button>
