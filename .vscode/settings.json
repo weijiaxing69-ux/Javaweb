@@ -25,7 +25,9 @@
   "maven.terminal.useJavaHome": true,
   "terminal.integrated.env.windows": {
     "JAVA_HOME": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2",
-    "Path": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2/bin;D:/桌面/java web/课设/.tools/maven-3.9.11/apache-maven-3.9.11/bin;C:/Program Files/nodejs;${env:Path}"
+    "HBUILDERX_HOME": "D:/senzhi-tools/HBuilderX/dist/HBuilderX",
+    "SENZHI_MYSQL_HOME": "D:/senzhi-tools/mysql-8/dist/mysql-8.0.45-winx64",
+    "Path": "D:/桌面/java web/课设/.tools/jdk-17/jdk-17.0.21.1+2/bin;D:/桌面/java web/课设/.tools/maven-3.9.11/apache-maven-3.9.11/bin;D:/senzhi-tools/mysql-8/dist/mysql-8.0.45-winx64/bin;C:/Program Files/nodejs;${env:Path}"
   },
   "files.exclude": {
     "**/.idea": true,

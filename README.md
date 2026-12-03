@@ -47,6 +47,30 @@ npm test
 npm run build
 ```
 
+本机便携 MySQL 8.0.45：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/windows/mysql-start.ps1
+powershell -ExecutionPolicy Bypass -File scripts/windows/mysql-status.ps1
+powershell -ExecutionPolicy Bypass -File scripts/windows/mysql-stop.ps1
+```
+
+默认连接：`127.0.0.1:3306`，业务库 `senzhi`，应用账号 `senzhi_app`。本地用户名和密码位于不会提交到 Git 的 `application-local.yml`。
+
+已经打开的 PowerShell 终端可执行：
+
+```powershell
+. .\scripts\windows\dev-env.ps1
+```
+
+新终端会自动读取用户环境变量，无需重复执行。
+
+移动端 HBuilderX 5.38：
+
+- 安装目录：`D:\senzhi-tools\HBuilderX\dist\HBuilderX`
+- 桌面快捷方式：`HBuilderX 5.38`
+- 打开工程时选择当前仓库的 `mobile/` 目录。
+
 设计方案、ER 图、成员分工、接口规范、环境工具汇总、参考数据和资料生成脚本已移到同级的 [项目资料（非代码）](../项目资料（非代码）/)，均保留原文件。
 
 ## 启动
