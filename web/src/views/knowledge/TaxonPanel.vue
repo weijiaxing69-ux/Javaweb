@@ -1,0 +1,235 @@
+<script setup>
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { knowledge, write } from '../../api/knowledge/index.js'
+import { dateText, flattenTaxa, rankLabels } from './utils.js'
+
+const canAdmin = inject('knowledgeCanAdmin')
+const tree = ref([])
+const flat = computed(() => flattenTaxa(tree.value))
+const selectedId = ref('')
+const detail = ref(null)
+const selected = computed(() => detail.value || flat.value.find(item => item.id === selectedId.value) || null)
+const loading = ref(true)
+const saving = ref(false)
+const formOpen = ref(false)
+const error = ref('')
+const notice = ref('')
+const editingId = ref(null)
+const form = reactive({
+  parentId: '',
+  nameZh: '',
+  scientificName: '',
+  rankCode: 'FAMILY',
+  source: '',
+  sortNo: 0
+})
+
+const ranks = Object.entries(rankLabels)
+const parentChoices = computed(() => {
+  const blocked = new Set()
+  if (editingId.value) {
+    const collect = node => {
+      blocked.add(node.id)
+      for (const child of node.children || []) collect(child)
+    }
+    const current = flat.value.find(item => item.id === editingId.value)
+    if (current) collect(current)
+  }
+  return flat.value.filter(item => !blocked.has(item.id))
+})
+
+async function load(keepSelection = true) {
+  loading.value = true
+  error.value = ''
+  try {
+    tree.value = await knowledge('/taxa/tree')
+    if (!keepSelection || !flat.value.some(item => item.id === selectedId.value)) {
+      selectedId.value = flat.value[0]?.id || ''
+    }
+  } catch (ex) {
+    error.value = ex.message
+  } finally {
+    loading.value = false
+  }
+}
+
+function reset(parentId = '') {
+  formOpen.value = false
+  editingId.value = null
+  Object.assign(form, {
+    parentId,
+    nameZh: '',
+    scientificName: '',
+    rankCode: 'FAMILY',
+    source: '',
+    sortNo: 0
+  })
+}
+
+function startCreate(parentId = '') {
+  notice.value = ''
+  reset(parentId)
+  formOpen.value = true
+}
+
+function startEdit() {
+  if (!selected.value) return
+  notice.value = ''
+  editingId.value = selected.value.id
+  Object.assign(form, {
+    parentId: selected.value.parentId || '',
+    nameZh: selected.value.nameZh,
+    scientificName: selected.value.scientificName,
+    rankCode: selected.value.rankCode,
+    source: selected.value.source,
+    sortNo: selected.value.sortNo ?? 0
+  })
+  formOpen.value = true
+}
+
+async function loadDetail(id) {
+  if (!id) {
+    detail.value = null
+    return
+  }
+  try {
+    detail.value = await knowledge(`/taxa/${id}`)
+  } catch (ex) {
+    error.value = ex.message
+  }
+}
+
+async function save() {
+  saving.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const body = {
+      parentId: form.parentId || null,
+      nameZh: form.nameZh,
+      scientificName: form.scientificName,
+      rankCode: form.rankCode,
+      source: form.source,
+      sortNo: Number(form.sortNo) || 0
+    }
+    const result = editingId.value
+      ? await write(`/taxa/${editingId.value}`, 'PATCH', body)
+      : await write('/taxa', 'POST', body)
+    selectedId.value = result.id
+    notice.value = editingId.value ? '分类已更新' : '分类已创建'
+    reset()
+    await load()
+    await loadDetail(result.id)
+  } catch (ex) {
+    error.value = ex.message
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove() {
+  if (!selected.value) return
+  if (!confirm(`确认删除分类“${selected.value.nameZh}”？存在下级分类或物种时会被拒绝。`)) return
+  saving.value = true
+  error.value = ''
+  try {
+    await write(`/taxa/${selected.value.id}`, 'DELETE')
+    notice.value = '分类已删除'
+    selectedId.value = ''
+    await load(false)
+  } catch (ex) {
+    error.value = ex.message
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(load)
+watch(selectedId, id => loadDetail(id))
+</script>
+
+<template>
+  <div class="kn-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>分类树</h2>
+        <p class="hint">分类节点是物种档案的挂载位置。物种必须关联“种”级节点。</p>
+      </div>
+      <button v-if="canAdmin" class="secondary" @click="startCreate('')">新建根分类</button>
+    </div>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="success" role="status">{{ notice }}</p>
+    <p v-if="loading" role="status">正在读取分类树…</p>
+
+    <div v-else class="split">
+      <div class="tree-box">
+        <p v-if="!flat.length" class="empty">暂无分类节点</p>
+        <button
+          v-for="node in flat"
+          :key="node.id"
+          class="tree-row"
+          :class="{ active: node.id === selectedId }"
+          :style="{ paddingLeft: 12 + node.depth * 18 + 'px' }"
+          @click="selectedId = node.id"
+        >
+          <span class="rank">{{ rankLabels[node.rankCode] || node.rankCode }}</span>
+          <span class="tree-name">{{ node.nameZh }}</span>
+          <span class="tree-count">{{ node.speciesCount }} 种</span>
+        </button>
+      </div>
+
+      <div v-if="selected" class="detail-box">
+        <div class="detail-title">
+          <div>
+            <h3>{{ selected.nameZh }}</h3>
+            <em>{{ selected.scientificName }}</em>
+          </div>
+          <div class="actions">
+            <button v-if="canAdmin" class="secondary" @click="startEdit">编辑</button>
+            <button v-if="canAdmin" class="secondary" @click="startCreate(selected.id)">加下级</button>
+            <button v-if="canAdmin" class="danger" :disabled="saving" @click="remove">删除</button>
+          </div>
+        </div>
+        <dl class="details">
+          <dt>等级</dt><dd>{{ rankLabels[selected.rankCode] || selected.rankCode }}</dd>
+          <dt>分类路径</dt>
+          <dd>
+            <span v-if="!selected.path?.length">根节点</span>
+            <span v-else>{{ selected.path.map(item => item.nameZh).join(' / ') }}</span>
+          </dd>
+          <dt>直接下级</dt><dd>{{ selected.childCount }} 个</dd>
+          <dt>关联物种</dt><dd>{{ selected.speciesCount }} 个</dd>
+          <dt>排序号</dt><dd>{{ selected.sortNo }}</dd>
+          <dt>来源</dt><dd class="pre">{{ selected.source }}</dd>
+          <dt>更新时间</dt><dd>{{ dateText(selected.updatedAt) }}</dd>
+        </dl>
+        <RouterLink class="button" :to="{ path: '/knowledge/species', query: { taxonId: selected.id } }">查看该分类下物种</RouterLink>
+      </div>
+      <p v-else class="empty">请选择左侧分类节点查看详情。</p>
+    </div>
+
+    <form v-if="canAdmin && formOpen" class="resource-form" @submit.prevent="save">
+      <h3>{{ editingId ? '编辑分类' : '新建分类' }}</h3>
+      <label>父分类
+        <select v-model="form.parentId">
+          <option value="">根节点</option>
+          <option v-for="item in parentChoices" :key="item.id" :value="item.id">{{ '　'.repeat(item.depth) }}{{ item.nameZh }}（{{ rankLabels[item.rankCode] }}）</option>
+        </select>
+      </label>
+      <label>分类等级
+        <select v-model="form.rankCode" required>
+          <option v-for="[value, label] of ranks" :key="value" :value="value">{{ label }}（{{ value }}）</option>
+        </select>
+      </label>
+      <label>中文名<input v-model="form.nameZh" required maxlength="100" /></label>
+      <label>学名<input v-model="form.scientificName" required maxlength="180" /></label>
+      <label>排序号<input v-model="form.sortNo" type="number" min="0" step="1" /></label>
+      <label class="wide">来源<textarea v-model="form.source" required rows="3" maxlength="20000" /></label>
+      <div class="toolbar wide">
+        <button :disabled="saving">{{ saving ? '保存中…' : '保存分类' }}</button>
+        <button type="button" class="secondary" @click="reset()">取消</button>
+      </div>
+    </form>
+  </div>
+</template>

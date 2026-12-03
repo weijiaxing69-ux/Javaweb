@@ -1,3 +1,24 @@
-# 物种图鉴与知识服务
+# 物种图鉴与知识服务 API
 
-在此封装模块请求，复用 api/http.js。尚未实现业务接口。
+统一封装 `api/knowledge/index.js`：
+
+- `knowledge(path, options)`：请求 `/api/knowledge`，自动携带 Session Cookie 与 CSRF 头。
+- `write(path, method, body)`：写请求封装，`method` 为 `POST`/`PATCH`/`PUT`/`DELETE`。
+- `resetKnowledgeSession()`：清空本地 CSRF 缓存（退出登录时调用）。
+
+主要接口：
+
+| 领域 | 接口 |
+| --- | --- |
+| 会话 | `POST/GET/DELETE /api/knowledge/session` |
+| 分类 | `GET /taxa`、`GET /taxa/tree`、`GET /taxa/{id}`、`POST /taxa`、`PATCH /taxa/{id}`、`DELETE /taxa/{id}` |
+| 物种 | `GET /species`、`GET /species/options`、`GET /species/{id}`、`POST /species`、`PATCH /species/{id}`、`DELETE /species/{id}` |
+| 科普 | `GET /articles`、`GET /articles/{id}`、`POST /articles`、`PATCH /articles/{id}`、`POST /articles/{id}/submit`、`DELETE /articles/{id}` |
+| 收藏 | `GET /favorites`、`PUT /favorites/{speciesId}`、`DELETE /favorites/{speciesId}` |
+| 知识关系 | `GET /relations`、`POST /relations`、`PATCH /relations/{id}`、`DELETE /relations/{id}` |
+| 知识节点 | `GET /entities`、`POST /entities`、`PATCH /entities/{id}`、`DELETE /entities/{id}` |
+| 知识关系图 | `GET /species/{id}/graph` |
+| 知道问答 | `GET/POST /chat-sessions`、`GET/PATCH/DELETE /chat-sessions/{id}`、`GET/POST /chat-sessions/{id}/messages` |
+| 批量删除 | `POST /batch-delete`，`resource` 为 `taxa`/`species`/`articles`/`relations`/`favorites`/`chat-sessions` |
+
+响应统一为 `{ code, message, data }`；列表数据为 `{ items, total, page, pageSize }`。

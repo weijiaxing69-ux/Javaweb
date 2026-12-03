@@ -10,6 +10,8 @@ spring:
 senzhi:
   fieldwork:
     enabled: true
+  knowledge:
+    enabled: true
   integration:
     image:
       api-key: ${IMAGE_API_KEY:}
