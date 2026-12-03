@@ -86,7 +86,11 @@ public class KnowledgeService {
                 addKeyword(where,args,query,"(title LIKE #{args.keyword} OR body LIKE #{args.keyword})");
             }
             case "knowledge_relation" -> {
-                if(!canReview(actor)) where.append(" AND review_status='APPROVED'");
+                if(!canReview(actor)) {
+                    where.append(" AND review_status='APPROVED'");
+                    where.append(" AND ").append(entityVisibleSql("subject_id"));
+                    where.append(" AND ").append(entityVisibleSql("object_id"));
+                }
                 if(query.containsKey("subjectId")&&!query.get("subjectId").isBlank()) {
                     where.append(" AND subject_id=#{args.subjectId}");args.put("subjectId",KnowledgeSupport.id(query.get("subjectId")));
                 }
@@ -112,6 +116,13 @@ public class KnowledgeService {
             where.append(" AND ").append(clause);
             args.put("keyword","%"+query.get("keyword").trim()+"%");
         }
+    }
+
+    String entityVisibleSql(String idColumn) {
+        return "EXISTS (SELECT 1 FROM knowledge_entity e LEFT JOIN species s ON s.id=e.species_id "
+            +"LEFT JOIN article a ON a.id=e.article_id WHERE e.id="+idColumn+" AND e.deleted_at IS NULL "
+            +"AND (e.species_id IS NULL OR (s.deleted_at IS NULL AND s.review_status='APPROVED')) "
+            +"AND (e.article_id IS NULL OR (a.deleted_at IS NULL AND a.status='PUBLISHED')))";
     }
 
     String order(String table) {

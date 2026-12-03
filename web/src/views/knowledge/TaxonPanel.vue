@@ -204,7 +204,8 @@ watch(selectedId, id => loadDetail(id))
           <dt>来源</dt><dd class="pre">{{ selected.source }}</dd>
           <dt>更新时间</dt><dd>{{ dateText(selected.updatedAt) }}</dd>
         </dl>
-        <RouterLink class="button" :to="{ path: '/knowledge/species', query: { taxonId: selected.id } }">查看该分类下物种</RouterLink>
+        <RouterLink v-if="selected.rankCode === 'SPECIES'" class="button" :to="{ path: '/knowledge/species', query: { taxonId: selected.id } }">查看该分类下物种</RouterLink>
+        <p v-else class="hint">物种档案直接挂载在“种”级分类节点下，请选择种级节点查看关联物种。</p>
       </div>
       <p v-else class="empty">请选择左侧分类节点查看详情。</p>
     </div>

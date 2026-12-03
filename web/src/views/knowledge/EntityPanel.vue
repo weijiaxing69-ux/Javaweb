@@ -145,8 +145,11 @@ onMounted(load)
             </td>
             <td class="source-cell">{{ row.description || '—' }}</td>
             <td class="row-actions">
-              <button v-if="canReview" class="link-button" @click="startEdit(row)">编辑</button>
-              <button v-if="canReview" class="link-danger" :disabled="saving" @click="remove(row)">删除</button>
+              <span v-if="row.speciesId || row.articleId || row.observationId" class="muted">由档案维护</span>
+              <template v-else-if="canReview">
+                <button class="link-button" @click="startEdit(row)">编辑</button>
+                <button class="link-danger" :disabled="saving" @click="remove(row)">删除</button>
+              </template>
             </td>
           </tr>
           <tr v-if="!rows.length"><td colspan="5" class="empty">暂无知识节点</td></tr>

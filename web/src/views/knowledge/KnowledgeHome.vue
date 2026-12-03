@@ -47,14 +47,14 @@ onMounted(async () => {
     <p v-if="loading" role="status">正在统计知识库…</p>
     <div v-else class="metric-grid">
       <RouterLink to="/knowledge/species"><strong>{{ stats.species }}</strong><span>可见物种档案</span></RouterLink>
-      <RouterLink to="/knowledge/articles"><strong>{{ stats.articles }}</strong><span>已发布科普文章</span></RouterLink>
+      <RouterLink to="/knowledge/articles"><strong>{{ stats.articles }}</strong><span>科普文章</span></RouterLink>
       <RouterLink to="/knowledge/favorites"><strong>{{ stats.favorites }}</strong><span>我的收藏</span></RouterLink>
       <RouterLink to="/knowledge/chat"><strong>{{ stats.sessions }}</strong><span>知道会话</span></RouterLink>
     </div>
 
     <section>
       <div class="section-heading">
-        <h2>近期物种</h2>
+        <h2>物种速览</h2>
         <RouterLink to="/knowledge/species">查看全部 →</RouterLink>
       </div>
       <div v-if="recent.length" class="species-grid">
