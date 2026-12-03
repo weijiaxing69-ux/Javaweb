@@ -13,5 +13,6 @@ runtime/*
 !runtime/README.md
 **/*.log
 **/__pycache__/
+.planning/
 # Reference media stays local by default. Do not commit 50 MB without team agreement.
 课设数据/

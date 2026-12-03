@@ -28,6 +28,25 @@ IDEA 直接打开此 Platform 文件夹，并将根 pom.xml 作为 Maven 工程�
 - .run/：IDEA Maven 运行配置。
 - runtime/：本地运行目录。
 
+文档入口见 `docs/README.md`，E-R 图版本分类见 `database/diagrams/README.md`。
+
+以下目录属于可再生成内容，不纳入版本控制，清理后可重新生成：
+
+- `backend/target/`：Maven 编译、测试和打包产物
+- `web/node_modules/`：npm 依赖
+- `web/dist/`：Vite 构建产物
+- `.superpowers/`、`.planning/`：本地任务过程文件
+
+恢复依赖与构建：
+
+```powershell
+mvn -pl backend test
+cd web
+npm ci
+npm test
+npm run build
+```
+
 设计方案、ER 图、成员分工、接口规范、环境工具汇总、参考数据和资料生成脚本已移到同级的 [项目资料（非代码）](../项目资料（非代码）/)，均保留原文件。
 
 ## 启动

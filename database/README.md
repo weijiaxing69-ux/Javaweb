@@ -10,4 +10,4 @@
 
 成员5负责8张表；成员6负责9张表。计划草稿和发布版本统一保存于成员6的 task_plan，以 DRAFT/PUBLISHED 区分；field_task 不再保存 draft_plan 字段。状态和当前计划版本通过成员5的受控 Service 更新。
 
-详细 ER 图、分工、字段字典及接口约定见项目外同级的 项目资料（非代码）/。modules/ 保留模块数据库协作目录；diagrams/ 保留开发用图目录占位。
+详细 ER 图、分工、字段字典及接口约定见项目外同级的 项目资料（非代码）/。modules/ 保留模块数据库协作目录；diagrams/ 的当前定稿、历史版本和生成工具说明见 `diagrams/README.md`。
