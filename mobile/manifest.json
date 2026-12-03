@@ -1,0 +1,22 @@
+{
+  "name": "森知平台",
+  "appid": "",
+  "description": "森知课程设计移动端",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "森知平台"
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": true
+    },
+    "usingComponents": true
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "verifiedAt": "2026-12-02T20:48:25.000+08:00",
+  "stage": "member6-stage5-execution-and-drone-flights",
+  "mobileTarget": "WeChat Mini Program",
+  "environment": {
+    "java": "17.0.18",
+    "maven": "3.9.9",
+    "node": "24.23.0",
+    "npm": "11.21.3",
+    "mysql": "8.0.45"
+  },
+  "database": {
+    "host": "127.0.0.1",
+    "port": 3307,
+    "schema": "senzhi_member6",
+    "baseTables": 50,
+    "views": 8,
+    "roles": 6,
+    "users": 0,
+    "testFixtureResidue": {
+      "users": 0,
+      "tasks": 0,
+      "plans": 0,
+      "sites": 0
+    },
+    "javaJdbcCheck": "passed",
+    "originalMySQL51Port": 3306,
+    "originalMySQL51ObservedPid": 7028,
+    "devStartStopCheck": "passed"
+  },
+  "backendBuild": {
+    "result": "passed",
+    "command": "scripts/dev/Build-Backend.ps1 -DatabaseChecks (previous stage); latest compile/package with -SkipTests",
+    "sourceRelease": 17,
+    "databaseChecks": "passed; task/organization/project/work-area fixture and draft updates rolled back in test transaction",
+    "latestDroneValidationCompile": "passed; tests skipped in this stage",
+    "planPublication": {
+      "result": "passed",
+      "applicationStartup": "passed with local profile",
+      "testsExecuted": false,
+      "command": "scripts/dev/Build-Backend.ps1 -SkipTests"
+    },
+    "executionAndFlights": {
+      "applicationStartup": "passed with local profile",
+      "result": "passed",
+      "testsExecuted": false,
+      "command": "scripts/dev/Build-Backend.ps1 -SkipTests"
+    }
+  },
+  "frontendBuild": {
+    "result": "passed",
+    "command": "scripts/dev/Start-Web.ps1 -Build"
+  },
+  "tests": {
+    "total": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": [
+      {
+        "suite": "cn.edu.bjfu.senzhi.modules.execution.ExecutionDatabaseIntegrationTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "cn.edu.bjfu.senzhi.modules.execution.PlanDraftContractTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "cn.edu.bjfu.senzhi.modules.execution.PlanDraftServiceTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "latestStage": {
+      "result": "not-run",
+      "reason": "The stage used compile/build checks only."
+    }
+  },
+  "httpChecks": {
+    "backend": {
+      "url": "http://127.0.0.1:8080/api/health",
+      "code": "OK",
+      "scope": "process-only"
+    },
+    "devProxy": {
+      "url": "http://127.0.0.1:5173/api/health",
+      "code": "OK"
+    },
+    "frontend": {
+      "url": "http://127.0.0.1:5173/execution",
+      "status": 200
+    },
+    "planEditorRoute": {
+      "url": "http://127.0.0.1:5173/execution/tasks/123/plan",
+      "status": 200
+    },
+    "planApiLocal": {
+      "url": "http://127.0.0.1:8080/api/execution/tasks/1/plan",
+      "status": 503,
+      "code": "INTEGRATION_REQUIRED",
+      "expectedUntil": "Member 1 session and Member 5 task-scope adapters are connected"
+    },
+    "planApiScaffold": {
+      "url": "http://127.0.0.1:8080/api/execution/tasks/1/plan",
+      "status": 404,
+      "expected": "database business endpoints are not registered in scaffold profile"
+    },
+    "droneGeometryValidation": {
+      "url": "http://127.0.0.1:8080/api/execution/tasks/1/plan",
+      "invalidWgs84CoordinateStatus": 400,
+      "validIncompleteDraftWithoutAccessAdapterStatus": 503,
+      "databaseWrite": false
+    }
+  },
+  "runningServicesAtVerification": [
+    "backend local profile at 127.0.0.1:8080",
+    "Vite development server at 127.0.0.1:5173"
+  ],
+  "scriptChecks": {
+    "powerShellParseErrors": 0,
+    "obsoleteDDriveToolPaths": 0,
+    "localConfigsGitIgnored": true,
+    "mobilePagesJsonValid": true,
+    "mobilePlanPageRegistered": true,
+    "mobilePlanVueSfcCompile": true,
+    "localBackendRestart": "passed; Spring context started on port 8080",
+    "mobileFlightVueSfcCompile": true,
+    "executionControllerStartup": "passed; Spring context started on port 8080"
+  },
+  "implementation": {
+    "done": [
+      "plan status/site type enums",
+      "draft DTO/VO",
+      "WGS84 site validation",
+      "draft contract",
+      "local toolchain and development database",
+      "module ownership descriptions",
+      "task_plan/plan_site MyBatis mapper and JSON persistence",
+      "transactional draft save with optimistic lock_version and site replacement",
+      "GET/PUT draft API with closed-by-default access port",
+      "desktop plan draft editor and router entry",
+      "WeChat mini-program plan draft source page and page registration",
+      "desktop and mini-program UAV draft field editor for survey area, takeoff/landing points, and image requirements",
+      "mini-program plan Vue SFC syntax/template compilation check",
+      "server-side drone GeoJSON type, WGS84 range, and polygon-ring closure validation",
+      "transactional plan publication service behind member 1/5 ports",
+      "WGS84 task-boundary containment and topology validation for published plan geometry",
+      "published plan version list and read-only detail API",
+      "desktop and mini-program publish/history UI with unsaved-change guard",
+      "transactional plan publication service and read-only version history APIs behind member 1/5 ports",
+      "transactional field execution start service behind TaskService integration port",
+      "drone flight record mapper/service/API and desktop/mini-program pages"
+    ],
+    "notYetImplemented": [
+      "real Session/CSRF and member-5 task-scope, task-lock, state-transition and plan-binding adapters; APIs fail closed until wired",
+      "group confirmation and detailed business schema for requirements.drone image requirements",
+      "reopen/copy published plan into a new draft with TaskService state coordination",
+      "map drawing and user-facing task-boundary visualization",
+      "flight photo upload and file-to-flight association through member 7",
+      "WeChat build/AppID/device validation and session-cookie behavior",
+      "GPS arrival checks, exceptions, submissions, acceptance and statistics APIs",
+      "WeChat GPS and camera runtime"
+    ]
+  },
+  "pending": [
+    "Member 1 Session/CSRF and CurrentActorPort contract confirmation",
+    "Member 5 PlanAccessPort, TaskExecutionPort, task lock/context and same-transaction transition/binding confirmation",
+    "Member 7 file metadata and flight image association contract",
+    "group review of proposed requirements.drone JSON fields and image-requirements schema",
+    "real WeChat Mini Program AppID and development tools",
+    "real-device session/location/upload verification"
+  ],
+  "cleanup": {
+    "unusedInitialConfig": "retained",
+    "reason": "automatic approval rejected deletion by policy"
+  }
+}

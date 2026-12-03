@@ -1,0 +1,16 @@
+package cn.edu.bjfu.senzhi.modules.execution.port;
+
+/** Member 5 TaskService boundary for execution start and task-scoped flight access. */
+public interface TaskExecutionPort {
+    /** Lock the task, confirm the actor may start it, and return trusted current-plan fields. */
+    TaskExecutionContext lockTaskForStart(String taskId, long actorId);
+
+    /** Transition PENDING_START to RUNNING through TaskService in the caller's transaction. */
+    void transitionTaskToRunning(String taskId, String planId);
+
+    /** Enforce authenticated task-scope access for reading execution data. */
+    TaskExecutionContext requireCanReadExecution(String taskId, long actorId);
+
+    /** Lock the task and enforce assignee, RUNNING state, and drone method before recording a flight. */
+    TaskExecutionContext lockTaskForFlightRecording(String taskId, long actorId);
+}

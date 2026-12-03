@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.execution.mapper.ExecutionMapper">
+  <resultMap id="fieldExecution" type="cn.edu.bjfu.senzhi.modules.execution.entity.FieldExecutionRecord">
+    <id property="id" column="id" />
+    <result property="taskId" column="task_id" />
+    <result property="planId" column="plan_id" />
+    <result property="startedBy" column="started_by" />
+    <result property="startedAt" column="started_at" />
+    <result property="endedAt" column="ended_at" />
+  </resultMap>
+  <resultMap id="flightRecord" type="cn.edu.bjfu.senzhi.modules.execution.entity.FlightRecordRecord">
+    <id property="id" column="id" />
+    <result property="executionId" column="execution_id" />
+    <result property="taskId" column="task_id" />
+    <result property="operatorId" column="operator_id" />
+    <result property="flightNo" column="flight_no" />
+    <result property="startedAt" column="started_at" />
+    <result property="endedAt" column="ended_at" />
+    <result property="description" column="description" />
+    <result property="exceptionNote" column="exception_note" />
+  </resultMap>
+
+  <select id="selectActiveExecutionId" resultType="long">
+    SELECT id
+    FROM field_execution
+    WHERE task_id = #{taskId} AND plan_id = #{planId} AND ended_at IS NULL
+  </select>
+
+  <insert id="insertExecution" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO field_execution (task_id, plan_id, started_by, started_at)
+    VALUES (#{taskId}, #{planId}, #{startedBy}, #{startedAt})
+  </insert>
+
+  <select id="selectFlightsByTaskId" resultMap="flightRecord">
+    SELECT f.id, f.execution_id, e.task_id, f.operator_id, f.flight_no,
+           f.started_at, f.ended_at, f.description, f.exception_note
+    FROM flight_record f
+    INNER JOIN field_execution e ON e.id = f.execution_id
+    WHERE e.task_id = #{taskId}
+    ORDER BY f.started_at DESC, f.id DESC
+  </select>
+
+  <insert id="insertFlightRecord" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO flight_record
+      (execution_id, operator_id, flight_no, started_at, ended_at, description, exception_note)
+    VALUES
+      (#{executionId}, #{operatorId}, #{flightNo}, #{startedAt}, #{endedAt}, #{description}, #{exceptionNote})
+  </insert>
+</mapper>

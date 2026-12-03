@@ -1,0 +1,16 @@
+# Copy to application-local.yml (Git-ignored), activate profile local.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/senzhi?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:senzhi_app}
+    password: ${DB_PASSWORD:}
+  sql:
+    init:
+      mode: never
+senzhi:
+  integration:
+    image:
+      api-key: ${IMAGE_API_KEY:}
+      secret-key: ${IMAGE_SECRET_KEY:}
+    audio:
+      base-url: ${AUDIO_API_URL:}

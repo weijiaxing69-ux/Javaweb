@@ -1,0 +1,93 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "森知平台"
+      }
+    },
+    {
+      "path": "pages/workbench/index",
+      "style": {
+        "navigationBarTitleText": "工作台"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/modules/identity/index",
+      "style": {
+        "navigationBarTitleText": "账号权限与平台管理"
+      }
+    },
+    {
+      "path": "pages/modules/knowledge/index",
+      "style": {
+        "navigationBarTitleText": "物种图鉴与知识服务"
+      }
+    },
+    {
+      "path": "pages/modules/recognition/index",
+      "style": {
+        "navigationBarTitleText": "识别、样本与观察"
+      }
+    },
+    {
+      "path": "pages/modules/community/index",
+      "style": {
+        "navigationBarTitleText": "社区与专家服务"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/index",
+      "style": {
+        "navigationBarTitleText": "单位项目与空间计划"
+      }
+    },
+    {
+      "path": "pages/modules/execution/index",
+      "style": {
+        "navigationBarTitleText": "现场执行、验收与统计"
+      }
+    },
+    {
+      "path": "pages/modules/execution/tasks/plan",
+      "style": {
+        "navigationBarTitleText": "任务计划草稿"
+      }
+    },
+    {
+      "path": "pages/modules/execution/tasks/flights",
+      "style": {
+        "navigationBarTitleText": "无人机架次记录"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#eaf2eb",
+    "backgroundColor": "#f4f7f4"
+  },
+  "tabBar": {
+    "color": "#53675a",
+    "selectedColor": "#225d3e",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/workbench/index",
+        "text": "工作台"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  }
+}
