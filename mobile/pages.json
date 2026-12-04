@@ -43,6 +43,78 @@
       }
     },
     {
+      "path": "pages/modules/community/posts/index",
+      "style": { "navigationBarTitleText": "社区帖子" }
+    },
+    {
+      "path": "pages/modules/community/posts/detail",
+      "style": { "navigationBarTitleText": "帖子详情" }
+    },
+    {
+      "path": "pages/modules/community/posts/form",
+      "style": { "navigationBarTitleText": "发布帖子" }
+    },
+    {
+      "path": "pages/modules/community/posts/edit",
+      "style": { "navigationBarTitleText": "编辑帖子" }
+    },
+    {
+      "path": "pages/modules/community/questions/index",
+      "style": { "navigationBarTitleText": "专家问答" }
+    },
+    {
+      "path": "pages/modules/community/questions/detail",
+      "style": { "navigationBarTitleText": "问题详情" }
+    },
+    {
+      "path": "pages/modules/community/questions/form",
+      "style": { "navigationBarTitleText": "我要提问" }
+    },
+    {
+      "path": "pages/modules/community/apply/index",
+      "style": { "navigationBarTitleText": "申请专家" }
+    },
+    {
+      "path": "pages/modules/community/reports/index",
+      "style": { "navigationBarTitleText": "举报管理" }
+    },
+    {
+      "path": "pages/modules/community/reports/detail",
+      "style": { "navigationBarTitleText": "举报详情" }
+    },
+    {
+      "path": "pages/modules/community/reviews/index",
+      "style": { "navigationBarTitleText": "内容审核" }
+    },
+    {
+      "path": "pages/modules/community/reviews/detail",
+      "style": { "navigationBarTitleText": "审核详情" }
+    },
+    {
+      "path": "pages/modules/community/applications/index",
+      "style": { "navigationBarTitleText": "申请审核" }
+    },
+    {
+      "path": "pages/modules/community/applications/detail",
+      "style": { "navigationBarTitleText": "申请详情" }
+    },
+    {
+      "path": "pages/modules/community/experts/index",
+      "style": { "navigationBarTitleText": "专家目录" }
+    },
+    {
+      "path": "pages/modules/community/experts/detail",
+      "style": { "navigationBarTitleText": "专家详情" }
+    },
+    {
+      "path": "pages/modules/community/verifications/index",
+      "style": { "navigationBarTitleText": "专业复核" }
+    },
+    {
+      "path": "pages/modules/community/verifications/detail",
+      "style": { "navigationBarTitleText": "复核详情" }
+    },
+    {
       "path": "pages/modules/fieldwork/index",
       "style": {
         "navigationBarTitleText": "单位项目与空间计划"

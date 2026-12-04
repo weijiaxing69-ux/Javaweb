@@ -1,0 +1,700 @@
+package cn.edu.bjfu.senzhi.modules.community.service;
+
+import cn.edu.bjfu.senzhi.common.audit.OperationAuditService;
+import cn.edu.bjfu.senzhi.common.notification.NotificationService;
+import cn.edu.bjfu.senzhi.modules.community.mapper.CommunityMapper;
+import cn.edu.bjfu.senzhi.modules.community.mapper.CommunitySql;
+import cn.edu.bjfu.senzhi.modules.community.service.CommunityIdentity.Actor;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 社区与专家服务。帖子版本、审核、点赞、举报、专家申请/问题/答复/复核的状态机与事务。 */
+@Service
+@ConditionalOnProperty(name="senzhi.community.enabled", havingValue="true")
+public class CommunityService {
+
+    public static final Map<String,String> RESOURCES = Map.of(
+        "posts","post","revisions","post_revision","comments","comment","likes","post_like",
+        "reports","report","content-reviews","content_review","expert-applications","expert_application",
+        "experts","expert_profile","expert-questions","expert_question","expert-messages","expert_message",
+        "verifications","verification");
+
+    private final CommunityMapper db;
+    private final ObjectMapper json;
+    private final TransactionTemplate transactions;
+    private final OperationAuditService auditService;
+    private final NotificationService notifications;
+
+    public CommunityService(CommunityMapper db, ObjectMapper json, TransactionTemplate transactions,
+                            OperationAuditService auditService, NotificationService notifications) {
+        this.db = db; this.json = json; this.transactions = transactions;
+        this.auditService = auditService; this.notifications = notifications;
+    }
+
+    // ============ 基础工具 ============
+
+    public String table(String resource) {
+        String t = RESOURCES.get(resource);
+        if (t == null) throw new CommunityException(404, "资源不存在");
+        return t;
+    }
+    public static long id(Object value) {
+        try { long n = Long.parseLong(String.valueOf(value)); if (n < 1) throw new NumberFormatException(); return n; }
+        catch (Exception ex) { throw CommunityException.bad("业务编号必须为正整数"); }
+    }
+    static boolean soft(String table) { return CommunitySql.COLUMNS.get(table).contains("deleted_at"); }
+    Map<String,Object> raw(String table, long id) {
+        List<Map<String,Object>> rows = db.select(table, "id=#{args.id}" + (soft(table) ? " AND deleted_at IS NULL" : ""), Map.of("id", id), 1, 0);
+        if (rows.isEmpty()) throw new CommunityException(404, "记录不存在或已删除");
+        return rows.get(0);
+    }
+    String camel(String snake) {
+        StringBuilder b = new StringBuilder(); boolean up = false;
+        for (char c : snake.toCharArray()) { if (c == '_') up = true; else { b.append(up ? Character.toUpperCase(c) : c); up = false; } }
+        return b.toString();
+    }
+    public String encode(Object v) { try { return v instanceof String s ? s : json.writeValueAsString(v); } catch (Exception ex) { throw CommunityException.bad("JSON格式错误"); } }
+    Map<String,Object> output(Map<String,Object> row) {
+        Map<String,Object> result = new LinkedHashMap<>();
+        row.forEach((k, v) -> { Object value = v;
+            if (value != null) {
+                if (k.equals("id") || k.endsWith("_id")) value = value.toString();
+                else if (value instanceof Timestamp t) value = t.toLocalDateTime().atOffset(ZoneOffset.ofHours(8)).toString();
+                else if (value instanceof LocalDateTime t) value = t.atOffset(ZoneOffset.ofHours(8)).toString();
+                else if (value instanceof java.sql.Date d) value = d.toLocalDate().toString();
+            }
+            result.put(camel(k), value); });
+        return result;
+    }
+    int integer(String v, int min, int max) {
+        try { int i = Integer.parseInt(v); if (i < min || i > max) throw new NumberFormatException(); return i; }
+        catch (Exception ex) { throw CommunityException.bad("分页参数超出范围"); }
+    }
+
+    // ============ 审计与通知 ============
+
+    void audit(Actor a, String table, long key, Map<String,Object> before, Map<String,Object> after, String action, String reason) {
+        Map<String,Object> h = new HashMap<>();
+        h.put("type", table.toUpperCase(Locale.ROOT)); h.put("id", key); h.put("actor", a.id()); h.put("role", a.role());
+        h.put("before", before == null ? null : before.get("status")); h.put("after", after == null ? null : after.get("status"));
+        h.put("reason", reason); h.put("oldJson", before == null ? null : encode(before)); h.put("newJson", after == null ? null : encode(after));
+        db.history(h);
+        auditService.success(a.id(), a.role(), action, table.toUpperCase(Locale.ROOT), key, Map.of("reason", reason));
+    }
+
+    // ============ 帖子 ============
+
+    @Transactional
+    public Map<String,Object> createPost(Actor actor, Map<String,Object> body) {
+        String category = str(body, "category", "");
+        if (!Set.of("NOTE","SCIENCE","IDENTIFICATION").contains(category)) throw CommunityException.bad("帖子分类无效");
+        Map<String,Object> post = new LinkedHashMap<>();
+        post.put("author_id", actor.id()); post.put("category", category);
+        if (body.get("observationId") != null) { long oid = id(body.get("observationId")); if (db.observation(oid) == null) throw CommunityException.bad("关联观察不存在"); post.put("observation_id", oid); }
+        post.put("status", "DRAFT");
+        db.insert("post", post);
+        long postId = id(post.get("id"));
+        // 创建首个版本（草稿）
+        Map<String,Object> rev = new LinkedHashMap<>();
+        rev.put("post_id", postId); rev.put("revision_no", 1);
+        rev.put("title", str(body, "title", "")); rev.put("body", str(body, "body", ""));
+        if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
+        db.insert("post_revision", rev);
+        audit(actor, "post", postId, null, post, "CREATE_POST", "创建帖子草稿");
+        return presentPost(actor, postId);
+    }
+
+    @Transactional
+    public Map<String,Object> updatePost(Actor actor, long postId, Map<String,Object> body) {
+        var post = db.lockPost(postId);
+        if (post == null) throw new CommunityException(404, "帖子不存在");
+        if (id(post.get("author_id")) != actor.id()) throw new CommunityException(403, "仅作者可编辑");
+        // 修改公开帖：新建待审版本，不覆盖公开版本
+        Map<String,Object> rev = new LinkedHashMap<>();
+        rev.put("post_id", postId);
+        rev.put("revision_no", (int) db.revisionCount(postId) + 1);
+        rev.put("title", body.get("title") == null ? "" : body.get("title").toString().trim());
+        rev.put("body", body.get("body") == null ? "" : body.get("body").toString());
+        if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
+        rev.put("status", "DRAFT");
+        db.insert("post_revision", rev);
+        audit(actor, "post", postId, post, post, "UPDATE_POST", "提交新版本，待重新审核");
+        return presentPost(actor, postId);
+    }
+
+    /** 提交审核：将最新草稿版本置为 PENDING，帖子进入 PENDING。 */
+    @Transactional
+    public Map<String,Object> submitPost(Actor actor, long postId) {
+        var post = db.lockPost(postId);
+        if (post == null) throw new CommunityException(404, "帖子不存在");
+        if (id(post.get("author_id")) != actor.id()) throw new CommunityException(403, "仅作者可提交");
+        var revs = db.select("post_revision", "post_id=#{args.id}", Map.of("id", postId), 1, 0);
+        if (revs.isEmpty()) throw CommunityException.bad("帖子没有内容版本");
+        var latest = revs.get(0);
+        long latestRevId = id(latest.get("id"));
+        db.update("post_revision", latestRevId, Map.of("status", "PENDING"));
+        db.update("post", postId, Map.of("status", "PENDING"));
+        var after = Map.of("status", "PENDING");
+        audit(actor, "post", postId, post, after, "SUBMIT_POST", "提交审核");
+        return presentPost(actor, postId);
+    }
+
+    public Map<String,Object> presentPost(Actor actor, long postId) {
+        var post = db.post(postId);
+        if (post == null) throw new CommunityException(404, "帖子不存在");
+        // 游客/非作者仅见已公开；作者或管理员可见全部
+        String status = String.valueOf(post.get("status"));
+        if (!"PUBLISHED".equals(status) && id(post.get("author_id")) != actor.id() && !actor.admin())
+            throw new CommunityException(403, "帖子尚未公开");
+        var result = output(post);
+        // 公开页显示当前公开版本；作者/管理员显示最新版本
+        Long pubRevId = post.get("published_revision_id") == null ? null : id(post.get("published_revision_id"));
+        Map<String,Object> shown;
+        if (pubRevId != null && "PUBLISHED".equals(status)) shown = db.revision(pubRevId);
+        else { var revs = db.select("post_revision", "post_id=#{args.id}", Map.of("id", postId), 1, 0); shown = revs.isEmpty() ? null : revs.get(0); }
+        if (shown != null) { result.put("title", shown.get("title")); result.put("body", shown.get("body")); }
+        result.put("likeCount", db.likeCount(postId));
+        result.put("commentCount", db.commentCount(postId));
+        // 当前用户是否已点赞（供前端初始化点赞按钮状态，避免重复点赞冲突）
+        var likeRow = db.like(postId, actor.id());
+        result.put("liked", likeRow != null && ((Number) likeRow.get("is_active")).intValue() == 1);
+        // 当前用户是否作者（供前端精确渲染编辑/删除/举报等归属按钮）
+        result.put("mine", id(post.get("author_id")) == actor.id());
+        return result;
+    }
+
+    public Map<String,Object> listPosts(Actor actor, Map<String,String> query) {
+        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
+        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
+        boolean showAll = actor.admin();
+        // 公开列表：游客/普通用户只看到 PUBLISHED；作者可另查自己的
+        String where = showAll ? "deleted_at IS NULL" : "(deleted_at IS NULL AND (status='PUBLISHED' OR author_id=#{args.self}))";
+        Map<String,Object> args = new HashMap<>(); args.put("self", actor.id());
+        if (query.containsKey("category") && !query.get("category").isBlank()) { where += " AND category=#{args.category}"; args.put("category", query.get("category")); }
+        if (query.containsKey("authorId") && !query.get("authorId").isBlank()) { where += " AND author_id=#{args.authorId}"; args.put("authorId", id(query.get("authorId"))); }
+        if (query.containsKey("keyword") && !query.get("keyword").isBlank()) {
+            where += " AND id IN (SELECT post_id FROM post_revision WHERE title LIKE #{args.keyword})";
+            args.put("keyword", "%" + query.get("keyword") + "%");
+        }
+        // mine=true：只看自己发布的帖子（含草稿/待审/退回等非公开状态）
+        if ("true".equalsIgnoreCase(query.getOrDefault("mine", ""))) where += " AND author_id=#{args.self}";
+        long total = db.count("post", where, args);
+        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
+        var rows = db.select("post", where, args, size, (valid - 1) * size);
+        return Map.of("items", rows.stream().map(r -> { var rr = output(r);
+            Long pubId = r.get("published_revision_id") == null ? null : id(r.get("published_revision_id"));
+            // 标题/正文存于 post_revision：已公开取公开版本，草稿/待审取最新版本（否则草稿标题显示空）
+            Map<String,Object> rev = null;
+            if (pubId != null) rev = db.revision(pubId);
+            else { var revs = db.select("post_revision", "post_id=#{args.id}", Map.of("id", id(r.get("id"))), 1, 0); rev = revs.isEmpty() ? null : revs.get(0); }
+            if (rev != null) rr.put("title", rev.get("title"));
+            rr.put("likeCount", db.likeCount(id(r.get("id")))); rr.put("commentCount", db.commentCount(id(r.get("id"))));
+            return rr; }).toList(), "total", total, "page", valid, "pageSize", size);
+    }
+
+    // ============ 评论 ============
+
+    @Transactional
+    public Map<String,Object> createComment(Actor actor, long postId, Map<String,Object> body) {
+        var post = db.post(postId);
+        if (post == null || !"PUBLISHED".equals(String.valueOf(post.get("status")))) throw new CommunityException(409, "帖子未公开，无法评论");
+        String content = str(body, "content", "").trim();
+        if (content.isBlank()) throw CommunityException.bad("评论内容不能为空");
+        Map<String,Object> row = new LinkedHashMap<>();
+        row.put("post_id", postId); row.put("author_id", actor.id()); row.put("content", content); row.put("status", "VISIBLE");
+        db.insert("comment", row);
+        long cid = id(row.get("id"));
+        audit(actor, "comment", cid, null, row, "CREATE_COMMENT", "发表评论");
+        return output(raw("comment", cid));
+    }
+
+    public Map<String,Object> listComments(Actor actor, long postId, Map<String,String> query) {
+        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
+        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
+        var post = db.post(postId);
+        if (post == null) throw new CommunityException(404, "帖子不存在");
+        String where = "post_id=#{args.postId} AND deleted_at IS NULL AND status='VISIBLE'";
+        Map<String,Object> args = new HashMap<>(); args.put("postId", postId);
+        long total = db.count("comment", where, args);
+        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
+        var rows = db.select("comment", where, args, size, (valid - 1) * size);
+        // 每条评论标注是否本人，供前端精确渲染删除按钮
+        var items = rows.stream().map(r -> { var rr = output(r); rr.put("mine", id(r.get("author_id")) == actor.id()); return rr; }).toList();
+        return Map.of("items", items, "total", total, "page", valid, "pageSize", size);
+    }
+
+    // ============ 点赞 ============
+
+    @Transactional
+    public Map<String,Object> like(Actor actor, long postId, boolean like) {
+        var post = db.post(postId);
+        if (post == null || !"PUBLISHED".equals(String.valueOf(post.get("status")))) throw new CommunityException(409, "帖子未公开");
+        var existing = db.like(postId, actor.id());
+        if (existing == null) {
+            if (!like) throw CommunityException.conflict("尚未点赞");
+            Map<String,Object> row = new LinkedHashMap<>();
+            row.put("post_id", postId); row.put("user_id", actor.id()); row.put("is_active", 1);
+            db.insert("post_like", row);
+            audit(actor, "post_like", id(row.get("id")), null, row, "LIKE", "点赞");
+        } else {
+            long lid = id(existing.get("id"));
+            boolean current = ((Number) existing.get("is_active")).intValue() == 1;
+            if (current == like) throw CommunityException.conflict(like ? "已点赞" : "未点赞");
+            db.update("post_like", lid, Map.of("is_active", like ? 1 : 0));
+            audit(actor, "post_like", lid, existing, Map.of("is_active", like ? 1 : 0), like ? "LIKE" : "UNLIKE", like ? "点赞" : "取消点赞");
+        }
+        return Map.of("postId", String.valueOf(postId), "liked", like, "likeCount", db.likeCount(postId));
+    }
+
+    // ============ 举报 ============
+
+    @Transactional
+    public Map<String,Object> createReport(Actor actor, Map<String,Object> body) {
+        boolean hasPost = body.get("postId") != null;
+        boolean hasComment = body.get("commentId") != null;
+        if (hasPost == hasComment) throw CommunityException.bad("必须且只能指定 postId 或 commentId 其一");
+        String reason = str(body, "reason", "").trim();
+        if (reason.isBlank()) throw CommunityException.bad("举报原因不能为空");
+        Map<String,Object> row = new LinkedHashMap<>();
+        row.put("reporter_id", actor.id()); row.put("reason", reason); row.put("status", "PENDING");
+        if (hasPost) row.put("post_id", id(body.get("postId")));
+        else row.put("comment_id", id(body.get("commentId")));
+        db.insert("report", row);
+        long rid = id(row.get("id"));
+        audit(actor, "report", rid, null, row, "CREATE_REPORT", "提交举报");
+        return output(raw("report", rid));
+    }
+
+    @Transactional
+    public Map<String,Object> resolveReport(Actor actor, long reportId, Map<String,Object> body) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可处理举报");
+        var report = raw("report", reportId);
+        if (!"PENDING".equals(String.valueOf(report.get("status")))) throw CommunityException.conflict("举报已处理");
+        String decision = str(body, "decision", "");
+        if (!Set.of("RESOLVED","REJECTED").contains(decision)) throw CommunityException.bad("处理结果无效");
+        String note = str(body, "note", "");
+        Map<String,Object> after = new LinkedHashMap<>(report);
+        after.put("status", decision); after.put("handled_by", actor.id()); after.put("handle_note", note);
+        db.update("report", reportId, Map.of("status", decision, "handled_by", actor.id(), "handle_note", note));
+        audit(actor, "report", reportId, report, after, "RESOLVE_REPORT", "处理举报：" + decision);
+        return output(raw("report", reportId));
+    }
+
+    // ============ 内容审核 ============
+
+    @Transactional
+    public Map<String,Object> decide(Actor actor, Map<String,Object> body) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可审核内容");
+        String targetType = str(body, "targetType", "");
+        if (!Set.of("POST_REVISION","ARTICLE","SPECIES","SAMPLE").contains(targetType)) throw CommunityException.bad("审核对象类型无效");
+        long targetId = id(body.get("targetId"));
+        String decision = str(body, "decision", "");
+        if (!Set.of("APPROVE","RETURN","REJECT","OFFLINE").contains(decision)) throw CommunityException.bad("审核决定无效");
+        String reason = str(body, "reason", "").trim();
+        if (reason.isBlank()) throw CommunityException.bad("请填写审核意见");
+
+        Map<String,Object> review = new LinkedHashMap<>();
+        review.put("target_type", targetType); review.put("target_id", targetId);
+        review.put("reviewer_id", actor.id()); review.put("decision", decision); review.put("reason", reason);
+
+        // 帖子版本审核：切换公开版本
+        if ("POST_REVISION".equals(targetType)) {
+            var rev = db.lockRevision(targetId);
+            if (rev == null) throw new CommunityException(404, "帖子版本不存在");
+            long postId = id(rev.get("post_id"));
+            var post = db.lockPost(postId);
+            review.put("reviewed_snapshot", encode(Map.of("title", rev.get("title"), "body", rev.get("body"))));
+            if ("APPROVE".equals(decision)) {
+                db.update("post_revision", targetId, Map.of("status", "APPROVED"));
+                db.update("post", postId, Map.of("status", "PUBLISHED", "published_revision_id", targetId, "published_at", LocalDateTime.now()));
+                notifications.send(id(post.get("author_id")), "POST_APPROVED", "POST", postId, "你的帖子已通过审核并公开");
+            } else {
+                db.update("post_revision", targetId, Map.of("status", "RETURNED"));
+                // OFFLINE=下架；RETURN/REJECT=退回修改
+                String postStatus = "OFFLINE".equals(decision) ? "OFFLINE" : "RETURNED";
+                db.update("post", postId, Map.of("status", postStatus));
+                String type = "OFFLINE".equals(decision) ? "POST_OFFLINE" : "POST_RETURNED";
+                String msg = "OFFLINE".equals(decision) ? ("你的帖子已下架：" + reason) : ("你的帖子被退回：" + reason);
+                notifications.send(id(post.get("author_id")), type, "POST", postId, msg);
+            }
+        } else {
+            review.put("reviewed_snapshot", encode(body.get("snapshot")));
+        }
+        db.insert("content_review", review);
+        long rid = id(review.get("id"));
+        audit(actor, "content_review", rid, null, review, "CONTENT_REVIEW", "审核" + targetType + "为" + decision);
+        return output(raw("content_review", rid));
+    }
+
+    // ============ 专家申请 ============
+
+    @Transactional
+    public Map<String,Object> applyExpert(Actor actor, Map<String,Object> body) {
+        String direction = str(body, "direction", "").trim();
+        if (direction.isBlank()) throw CommunityException.bad("请填写申请专业方向");
+        if (db.expertProfile(actor.id()) != null) throw CommunityException.conflict("已是认证专家");
+        // 存在待审申请则拒绝重复提交
+        long pending = db.count("expert_application", "user_id=#{args.uid} AND status='PENDING' AND deleted_at IS NULL", Map.of("uid", actor.id()));
+        if (pending > 0) throw CommunityException.conflict("已有待审核申请");
+        Map<String,Object> row = new LinkedHashMap<>();
+        row.put("user_id", actor.id());
+        row.put("application_no", (int) db.applicationCount(actor.id()) + 1);
+        row.put("direction", direction);
+        row.put("biography", body.get("biography") == null ? "" : body.get("biography").toString());
+        row.put("status", "PENDING");
+        db.insert("expert_application", row);
+        long aid = id(row.get("id"));
+        // 证明附件：写入 file_relation（target_type=EXPERT_APPLICATION，usage_code=PROOF）
+        Object fileIds = body.get("fileIds");
+        if (fileIds instanceof List<?> list) {
+            if (list.size() > 10) throw CommunityException.bad("证明附件最多10个");
+            for (Object f : list) { long fid = id(f); db.linkFile(fid, aid, "PROOF"); }
+        }
+        audit(actor, "expert_application", aid, null, row, "APPLY_EXPERT", "提交专家申请");
+        return output(raw("expert_application", aid));
+    }
+
+    @Transactional
+    public Map<String,Object> approveExpert(Actor actor, long applicationId, Map<String,Object> body) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可审核专家申请");
+        var app = raw("expert_application", applicationId);
+        if (!"PENDING".equals(String.valueOf(app.get("status")))) throw CommunityException.conflict("申请已处理");
+        long userId = id(app.get("user_id"));
+        String note = str(body, "note", "");
+        // 同一事务：更新申请 + 创建/恢复 expert_profile + 授予 EXPERT 角色 + 递增 auth_version
+        db.update("expert_application", applicationId, Map.of("status", "APPROVED", "reviewed_by", actor.id(), "reviewed_at", LocalDateTime.now(), "review_note", note));
+        var profile = db.lockExpertProfile(userId);
+        long profileId;
+        if (profile == null) {
+            Map<String,Object> p = new LinkedHashMap<>();
+            p.put("user_id", userId); p.put("direction", app.get("direction")); p.put("biography", app.get("biography"));
+            p.put("status", "ACTIVE"); p.put("last_approved_application_id", applicationId); p.put("approved_at", LocalDateTime.now());
+            db.insert("expert_profile", p);
+            profileId = id(p.get("id"));
+        } else {
+            profileId = id(profile.get("id"));
+            db.update("expert_profile", profileId, Map.of("direction", app.get("direction"), "biography", app.get("biography"), "status", "ACTIVE", "last_approved_application_id", applicationId, "approved_at", LocalDateTime.now(), "deleted_at", null));
+        }
+        // 授予 EXPERT 角色（幂等）
+        Long roleId = db.roleId("EXPERT");
+        if (roleId == null) throw new CommunityException(409, "系统未初始化专家角色");
+        if (db.userRole(userId, roleId) == null) db.grantRole(userId, roleId, actor.id());
+        db.bumpAuthVersion(userId);
+        audit(actor, "expert_application", applicationId, app, Map.of("status", "APPROVED"), "APPROVE_EXPERT", "通过专家申请并授予角色");
+        notifications.send(userId, "EXPERT_APPROVED", "EXPERT_APPLICATION", applicationId, "你的专家申请已通过");
+        return output(raw("expert_application", applicationId));
+    }
+
+    @Transactional
+    public Map<String,Object> returnApplication(Actor actor, long applicationId, Map<String,Object> body) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可审核");
+        var app = raw("expert_application", applicationId);
+        if (!"PENDING".equals(String.valueOf(app.get("status")))) throw CommunityException.conflict("申请已处理");
+        String note = str(body, "note", "").trim();
+        if (note.isBlank()) throw CommunityException.bad("请填写退回原因");
+        db.update("expert_application", applicationId, Map.of("status", "RETURNED", "reviewed_by", actor.id(), "reviewed_at", LocalDateTime.now(), "review_note", note));
+        audit(actor, "expert_application", applicationId, app, Map.of("status", "RETURNED"), "RETURN_EXPERT", "退回专家申请");
+        notifications.send(id(app.get("user_id")), "EXPERT_RETURNED", "EXPERT_APPLICATION", applicationId, "你的专家申请被退回：" + note);
+        return output(raw("expert_application", applicationId));
+    }
+
+    // ============ 专家问题 ============
+
+    @Transactional
+    public Map<String,Object> createQuestion(Actor actor, Map<String,Object> body) {
+        String title = str(body, "title", "").trim();
+        if (title.isBlank()) throw CommunityException.bad("请填写问题标题");
+        Map<String,Object> row = new LinkedHashMap<>();
+        row.put("asker_id", actor.id()); row.put("title", title);
+        row.put("background", body.get("background") == null ? "" : body.get("background").toString());
+        row.put("status", "UNASSIGNED"); row.put("is_public", 0);
+        // 来源（观察/识别/智能回答）三选一，最多一个
+        if (body.get("sourceObservationId") != null) row.put("source_observation_id", id(body.get("sourceObservationId")));
+        else if (body.get("sourceIdentifyId") != null) row.put("source_identify_id", id(body.get("sourceIdentifyId")));
+        else if (body.get("sourceMessageId") != null) row.put("source_message_id", id(body.get("sourceMessageId")));
+        db.insert("expert_question", row);
+        long qid = id(row.get("id"));
+        audit(actor, "expert_question", qid, null, row, "ASK_QUESTION", "提交专家问题");
+        return output(raw("expert_question", qid));
+    }
+
+    @Transactional
+    public Map<String,Object> assignQuestion(Actor actor, long questionId, Map<String,Object> body) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可分派");
+        var q = db.lockQuestion(questionId);
+        if (q == null) throw new CommunityException(404, "问题不存在");
+        long expertProfileId = id(body.get("expertProfileId"));
+        var profile = raw("expert_profile", expertProfileId);
+        if (!"ACTIVE".equals(String.valueOf(profile.get("status")))) throw CommunityException.conflict("专家资格无效");
+        var before = q.get("assigned_expert_id");
+        db.update("expert_question", questionId, Map.of("assigned_expert_id", expertProfileId, "status", "PENDING_ACCEPT"));
+        var after = new LinkedHashMap<>(q); after.put("assigned_expert_id", expertProfileId); after.put("status", "PENDING_ACCEPT");
+        audit(actor, "expert_question", questionId, q, after, "ASSIGN_QUESTION", "分派问题给专家");
+        notifications.send(id(profile.get("user_id")), "QUESTION_ASSIGNED", "EXPERT_QUESTION", questionId, "有新问题待你接收");
+        return output(raw("expert_question", questionId));
+    }
+
+    @Transactional
+    public Map<String,Object> acceptQuestion(Actor actor, long questionId) {
+        var q = db.lockQuestion(questionId);
+        if (q == null) throw new CommunityException(404, "问题不存在");
+        if (q.get("assigned_expert_id") == null || !actor.expert() || id(q.get("assigned_expert_id")) != actor.expertProfileId())
+            throw new CommunityException(403, "仅当前受派专家可接收");
+        if (!"PENDING_ACCEPT".equals(String.valueOf(q.get("status")))) throw CommunityException.conflict("当前状态不可接收");
+        db.update("expert_question", questionId, Map.of("status", "PROCESSING"));
+        audit(actor, "expert_question", questionId, q, Map.of("status", "PROCESSING"), "ACCEPT_QUESTION", "专家接收问题");
+        notifications.send(id(q.get("asker_id")), "QUESTION_ACCEPTED", "EXPERT_QUESTION", questionId, "专家已接收你的问题");
+        return output(raw("expert_question", questionId));
+    }
+
+    @Transactional
+    public Map<String,Object> rejectQuestion(Actor actor, long questionId) {
+        var q = db.lockQuestion(questionId);
+        if (q == null) throw new CommunityException(404, "问题不存在");
+        if (q.get("assigned_expert_id") == null || !actor.expert() || id(q.get("assigned_expert_id")) != actor.expertProfileId())
+            throw new CommunityException(403, "仅当前受派专家可拒收");
+        if (!"PENDING_ACCEPT".equals(String.valueOf(q.get("status")))) throw CommunityException.conflict("当前状态不可拒收");
+        db.update("expert_question", questionId, Map.of("assigned_expert_id", null, "status", "UNASSIGNED"));
+        audit(actor, "expert_question", questionId, q, Map.of("status", "UNASSIGNED"), "REJECT_QUESTION", "专家拒收，退回待分配");
+        return output(raw("expert_question", questionId));
+    }
+
+    @Transactional
+    public Map<String,Object> addMessage(Actor actor, long questionId, Map<String,Object> body) {
+        var q = db.lockQuestion(questionId);
+        if (q == null) throw new CommunityException(404, "问题不存在");
+        String type = str(body, "messageType", "");
+        if (!Set.of("REPLY","SUPPLEMENT","REQUEST_SUPPLEMENT").contains(type)) throw CommunityException.bad("消息类型无效");
+        String content = str(body, "content", "").trim();
+        if (content.isBlank()) throw CommunityException.bad("内容不能为空");
+        boolean isExpert = actor.expert() && q.get("assigned_expert_id") != null && id(q.get("assigned_expert_id")) == actor.expertProfileId();
+        boolean isAsker = id(q.get("asker_id")) == actor.id();
+        String status = String.valueOf(q.get("status"));
+        // 状态机校验
+        if ("REPLY".equals(type) && !isExpert) throw new CommunityException(403, "仅受理专家可答复");
+        if ("REQUEST_SUPPLEMENT".equals(type) && !isExpert) throw new CommunityException(403, "仅受理专家可要求补充");
+        if ("SUPPLEMENT".equals(type) && !isAsker) throw new CommunityException(403, "仅提问人可补充材料");
+        if (!Set.of("PROCESSING","WAITING_SUPPLEMENT").contains(status)) throw CommunityException.conflict("当前状态不可发言");
+        Map<String,Object> msg = new LinkedHashMap<>();
+        msg.put("question_id", questionId); msg.put("author_id", actor.id()); msg.put("message_type", type); msg.put("content", content);
+        db.insert("expert_message", msg);
+        long mid = id(msg.get("id"));
+        // 状态流转
+        if ("REQUEST_SUPPLEMENT".equals(type)) { db.update("expert_question", questionId, Map.of("status", "WAITING_SUPPLEMENT")); }
+        else if ("REPLY".equals(type)) { db.update("expert_question", questionId, Map.of("status", "ANSWERED")); }
+        else if ("SUPPLEMENT".equals(type)) { db.update("expert_question", questionId, Map.of("status", "PROCESSING")); }
+        audit(actor, "expert_message", mid, null, msg, "ADD_MESSAGE", "专家问题消息：" + type);
+        // 通知对方：专家发言→通知提问人；提问人发言→通知受理专家
+        if (isExpert) {
+            notifications.send(id(q.get("asker_id")), "QUESTION_MESSAGE", "EXPERT_QUESTION", questionId, "你的问题有新的答复");
+        } else if (q.get("assigned_expert_id") != null) {
+            var expertProfile = raw("expert_profile", id(q.get("assigned_expert_id")));
+            notifications.send(id(expertProfile.get("user_id")), "QUESTION_MESSAGE", "EXPERT_QUESTION", questionId, "你受理的问题有新的补充");
+        }
+        return output(raw("expert_message", mid));
+    }
+
+    @Transactional
+    public Map<String,Object> closeQuestion(Actor actor, long questionId, Map<String,Object> body) {
+        var q = db.lockQuestion(questionId);
+        if (q == null) throw new CommunityException(404, "问题不存在");
+        boolean isAsker = id(q.get("asker_id")) == actor.id();
+        if (!isAsker && !actor.admin()) throw new CommunityException(403, "仅提问人或管理员可关闭");
+        if (!Set.of("ANSWERED","PROCESSING","WAITING_SUPPLEMENT").contains(String.valueOf(q.get("status"))))
+            throw CommunityException.conflict("当前状态不可关闭");
+        int isPublic = Boolean.TRUE.equals(body.get("isPublic")) ? 1 : 0;
+        Map<String,Object> after = new LinkedHashMap<>(q); after.put("status", "CLOSED"); after.put("is_public", isPublic);
+        db.update("expert_question", questionId, Map.of("status", "CLOSED", "is_public", isPublic));
+        audit(actor, "expert_question", questionId, q, after, "CLOSE_QUESTION", "关闭问题");
+        return output(raw("expert_question", questionId));
+    }
+
+    // ============ 专业复核 ============
+
+    /** 专家问题详情：返回问题本身 + 对话消息列表。 */
+    public Map<String,Object> getQuestionDetail(Actor actor, long questionId) {
+        var q = raw("expert_question", questionId);
+        checkRead(actor, "expert_question", q);
+        var result = output(q);
+        var msgs = db.select("expert_message", "question_id=#{args.id}", Map.of("id", questionId), 100, 0);
+        // 每条消息标注是否本人，供前端左右气泡对齐
+        result.put("messages", msgs.stream().map(m -> { var mm = output(m); mm.put("mine", id(m.get("author_id")) == actor.id()); return mm; }).toList());
+        return result;
+    }
+
+    @Transactional
+    public Map<String,Object> createVerification(Actor actor, Map<String,Object> body) {
+        if (!actor.expert()) throw new CommunityException(403, "仅认证专家可出具复核结论");
+        String conclusion = str(body, "conclusion", "");
+        if (!Set.of("CONFIRMED","NEED_MATERIAL","UNCERTAIN").contains(conclusion)) throw CommunityException.bad("结论无效");
+        boolean hasObs = body.get("observationId") != null;
+        boolean hasTask = body.get("identifyTaskId") != null;
+        if (hasObs == hasTask) throw CommunityException.bad("观察与识别目标必须且只能指定一个");
+        String opinion = str(body, "opinion", "").trim();
+        if (opinion.isBlank()) throw CommunityException.bad("请填写判断依据与意见");
+        Map<String,Object> row = new LinkedHashMap<>();
+        row.put("expert_user_id", actor.id()); row.put("conclusion", conclusion); row.put("opinion", opinion);
+        if (hasObs) { long oid = id(body.get("observationId")); if (db.observation(oid) == null) throw CommunityException.bad("观察不存在"); row.put("observation_id", oid); }
+        else { long tid = id(body.get("identifyTaskId")); if (db.identifyTask(tid) == null) throw CommunityException.bad("识别任务不存在"); row.put("identify_task_id", tid); }
+        if (body.get("questionId") != null) row.put("question_id", id(body.get("questionId")));
+        if (body.get("concludedSpeciesId") != null) { long sid = id(body.get("concludedSpeciesId")); if (db.species(sid) == null) throw CommunityException.bad("物种不存在或未审核"); row.put("concluded_species_id", sid); }
+        db.insert("verification", row);
+        long vid = id(row.get("id"));
+        audit(actor, "verification", vid, null, row, "VERIFY", "专家复核：" + conclusion);
+        return output(raw("verification", vid));
+    }
+
+    // ============ 通用列表/详情 ============
+
+    public Map<String,Object> list(Actor actor, String resource, Map<String,String> query) {
+        String table = table(resource);
+        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
+        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
+        String where = scope(actor, table) + (soft(table) ? " AND deleted_at IS NULL" : "");
+        Map<String,Object> args = new HashMap<>(); args.put("self", actor.id());
+        // 通用筛选
+        for (String field : List.of("post_id","comment_id","user_id","asker_id","question_id","expert_user_id","assigned_expert_id","author_id","target_id")) {
+            String key = camel(field);
+            if (query.containsKey(key) && !query.get(key).isBlank() && CommunitySql.COLUMNS.get(table).contains(field)) {
+                where += " AND `" + field + "`=#{args." + key + "}"; args.put(key, id(query.get(key)));
+            }
+        }
+        if (query.containsKey("status") && !query.get("status").isBlank() && CommunitySql.COLUMNS.get(table).contains("status")) {
+            where += " AND status=#{args.status}"; args.put("status", query.get("status"));
+        }
+        if (query.containsKey("targetType") && !query.get("targetType").isBlank() && CommunitySql.COLUMNS.get(table).contains("target_type")) {
+            where += " AND target_type=#{args.targetType}"; args.put("targetType", query.get("targetType"));
+        }
+        long total = db.count(table, where, args);
+        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
+        var rows = db.select(table, where, args, size, (valid - 1) * size);
+        return Map.of("items", rows.stream().map(this::output).toList(), "total", total, "page", valid, "pageSize", size);
+    }
+
+    public Map<String,Object> detail(Actor actor, String resource, long id) {
+        String table = table(resource);
+        var row = raw(table, id);
+        checkRead(actor, table, row);
+        var result = output(row);
+        // 专家目录详情补充显示名（expert_profile 表无 display_name，需 join sys_user）
+        if (table.equals("expert_profile")) {
+            var u = db.user(id(row.get("user_id")));
+            result.put("displayName", u == null ? "" : u.get("display_name"));
+        }
+        return result;
+    }
+
+    @Transactional
+    public void delete(Actor actor, String resource, long key) {
+        String table = table(resource);
+        var before = raw(table, key);
+        if (!canManage(actor, table, before)) throw new CommunityException(403, "无权删除");
+        if (!soft(table)) throw CommunityException.conflict("该记录不支持删除");
+        db.update(table, key, Map.of("deleted_at", LocalDateTime.now()));
+        audit(actor, table, key, before, Map.of("deleted", true), "DELETE", "逻辑删除");
+    }
+
+    @Transactional
+    public Map<String,Object> batchDelete(Actor actor, String resource, List<?> ids) {
+        if (ids == null || ids.isEmpty() || ids.size() > 100) throw CommunityException.bad("请选择1至100条记录");
+        int success = 0; List<Map<String,Object>> failures = new ArrayList<>();
+        for (Object value : new LinkedHashSet<>(ids)) {
+            try { long key = id(value); transactions.executeWithoutResult(s -> delete(actor, resource, key)); success++; }
+            catch (Exception ex) { failures.add(Map.of("id", String.valueOf(value), "code", ex instanceof CommunityException f ? String.valueOf(f.status) : "CONFLICT", "message", ex.getMessage())); }
+        }
+        Map<String,Object> result = Map.of("successCount", success, "failures", failures);
+        final int s = success;
+        transactions.executeWithoutResult(x -> auditService.batch(actor.id(), actor.role(), table(resource).toUpperCase(Locale.ROOT), s, failures.size(), result));
+        return result;
+    }
+
+    // —— 权限与范围 ——
+
+    boolean canManage(Actor actor, String table, Map<String,Object> row) {
+        if (actor.admin()) return true;
+        return switch (table) {
+            case "post", "post_revision", "comment" -> id(row.get("author_id")) == actor.id();
+            case "report" -> id(row.get("reporter_id")) == actor.id();
+            case "expert_application" -> id(row.get("user_id")) == actor.id();
+            case "expert_question" -> id(row.get("asker_id")) == actor.id();
+            case "expert_message" -> id(row.get("author_id")) == actor.id();
+            case "verification" -> id(row.get("expert_user_id")) == actor.id();
+            default -> false;
+        };
+    }
+
+    void checkRead(Actor actor, String table, Map<String,Object> row) {
+        // 帖子公开可见性
+        if (table.equals("post")) {
+            String status = String.valueOf(row.get("status"));
+            if (!"PUBLISHED".equals(status) && id(row.get("author_id")) != actor.id() && !actor.admin())
+                throw new CommunityException(403, "帖子尚未公开");
+        }
+        if (table.equals("expert_question")) {
+            boolean involved = id(row.get("asker_id")) == actor.id()
+                || (actor.expert() && row.get("assigned_expert_id") != null && id(row.get("assigned_expert_id")) == actor.expertProfileId());
+            if (!involved && !actor.admin()) throw new CommunityException(403, "无权查看该问题");
+        }
+        // 举报、专家申请、复核：仅本人或管理员可见
+        if (table.equals("report") && id(row.get("reporter_id")) != actor.id() && !actor.admin())
+            throw new CommunityException(403, "无权查看该举报");
+        if (table.equals("expert_application") && id(row.get("user_id")) != actor.id() && !actor.admin())
+            throw new CommunityException(403, "无权查看该申请");
+        if (table.equals("verification") && id(row.get("expert_user_id")) != actor.id() && !actor.admin())
+            throw new CommunityException(403, "无权查看该复核");
+        // 内容审核记录：仅审核人本人或管理员可见
+        if (table.equals("content_review") && id(row.get("reviewer_id")) != actor.id() && !actor.admin())
+            throw new CommunityException(403, "无权查看该审核记录");
+    }
+
+    String scope(Actor actor, String table) {
+        if (actor.admin()) return "1=1";
+        return switch (table) {
+            case "post" -> "(status='PUBLISHED' OR author_id=#{args.self})";
+            case "comment" -> "post_id IN (SELECT id FROM post WHERE status='PUBLISHED' OR author_id=#{args.self})";
+            case "post_like" -> "user_id=#{args.self}";
+            case "report" -> "reporter_id=#{args.self}";
+            case "expert_application" -> "user_id=#{args.self}";
+            case "verification" -> "expert_user_id=#{args.self}";
+            case "expert_question" -> "(asker_id=#{args.self} OR (assigned_expert_id IS NOT NULL AND assigned_expert_id IN (SELECT id FROM expert_profile WHERE user_id=#{args.self})))";
+            case "expert_message" -> "question_id IN (SELECT id FROM expert_question WHERE asker_id=#{args.self} OR assigned_expert_id IN (SELECT id FROM expert_profile WHERE user_id=#{args.self}))";
+            case "expert_profile" -> "status='ACTIVE'";
+            case "content_review" -> "reviewer_id=#{args.self}";
+            default -> "1=1";
+        };
+    }
+
+    // ============ 通用辅助 ============
+
+    String str(Map<String,Object> body, String key, String def) {
+        Object v = body.get(key);
+        return v == null ? def : String.valueOf(v);
+    }
+
+    public Map<String,Object> readiness() {
+        db.count("post", "1=0", Map.of());
+        return Map.of("database", "UP", "module", "community");
+    }
+
+    // 专家目录列表（公开）
+    public Map<String,Object> listExperts(Actor actor, Map<String,String> query) {
+        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
+        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
+        String where = "deleted_at IS NULL AND status='ACTIVE'";
+        Map<String,Object> args = new HashMap<>();
+        if (query.containsKey("direction") && !query.get("direction").isBlank()) { where += " AND direction LIKE #{args.direction}"; args.put("direction", "%" + query.get("direction") + "%"); }
+        long total = db.count("expert_profile", where, args);
+        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
+        var rows = db.select("expert_profile", where, args, size, (valid - 1) * size);
+        return Map.of("items", rows.stream().map(r -> { var rr = output(r);
+            var u = db.user(id(r.get("user_id")));
+            rr.put("displayName", u == null ? "" : u.get("display_name"));
+            return rr; }).toList(), "total", total, "page", valid, "pageSize", size);
+    }
+}

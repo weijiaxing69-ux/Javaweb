@@ -10,3 +10,5 @@ spring:
 senzhi:
   fieldwork:
     enabled: true
+  community:
+    enabled: true
