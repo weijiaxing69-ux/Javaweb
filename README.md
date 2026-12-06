@@ -2,7 +2,7 @@
 
 ## 使用 VS Code 开发
 
-本机已配置 `.vscode/settings.json`、`tasks.json`、`launch.json` 和扩展推荐。Java、Maven、Vue 和 Codex 扩展已安装；本机使用 `D:/jdk/jdk-24.0.2`，Maven 按 pom.xml 的 `release 17` 编译。机器路径仅适用于本机，组员需替换为自己的路径；未修改系统 JAVA_HOME。
+本机已配置 `.vscode/settings.json`、`tasks.json`、`launch.json` 和扩展推荐。Java、Maven、Vue 和 Codex 扩展已安装；本机使用便携 JDK 17，Maven 按 `pom.xml` 的 `release 17` 编译。机器路径仅适用于本机，组员需替换为自己的路径。
 
 1. VS Code 打开整个 Platform 文件夹，等待 Java/Maven 导入完成。
 2. 菜单“终端 → 运行任务”，选择“开发：启动前后端”，启动后访问 http://localhost:5173。
