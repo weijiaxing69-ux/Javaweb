@@ -14,6 +14,10 @@ public interface CommunityMapper {
     @SelectProvider(type=CommunitySql.class, method="count")
     long count(@Param("table") String table, @Param("where") String where, @Param("args") Map<String,Object> args);
 
+    @SelectProvider(type=CommunitySql.class, method="selectPostSummaries")
+    List<Map<String,Object>> selectPostSummaries(@Param("where") String where,
+        @Param("args") Map<String,Object> args, @Param("limit") int limit, @Param("offset") int offset);
+
     @SelectProvider(type=CommunitySql.class, method="lock")
     Map<String,Object> lock(@Param("table") String table, @Param("id") long id);
 

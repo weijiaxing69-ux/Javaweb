@@ -76,6 +76,7 @@ public class CommunityService {
         try { int i = Integer.parseInt(v); if (i < min || i > max) throw new NumberFormatException(); return i; }
         catch (Exception ex) { throw CommunityException.bad("分页参数超出范围"); }
     }
+    long number(Object v) { return v == null ? 0L : ((Number) v).longValue(); }
 
     // ============ 审计与通知 ============
 
@@ -186,15 +187,11 @@ public class CommunityService {
         if ("true".equalsIgnoreCase(query.getOrDefault("mine", ""))) where += " AND author_id=#{args.self}";
         long total = db.count("post", where, args);
         int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
-        var rows = db.select("post", where, args, size, (valid - 1) * size);
+        var rows = db.selectPostSummaries(where, args, size, (valid - 1) * size);
+        // 标题/点赞数/评论数已由聚合查询一条 SQL 返回（消除逐行 N+1）
         return Map.of("items", rows.stream().map(r -> { var rr = output(r);
-            Long pubId = r.get("published_revision_id") == null ? null : id(r.get("published_revision_id"));
-            // 标题/正文存于 post_revision：已公开取公开版本，草稿/待审取最新版本（否则草稿标题显示空）
-            Map<String,Object> rev = null;
-            if (pubId != null) rev = db.revision(pubId);
-            else { var revs = db.select("post_revision", "post_id=#{args.id}", Map.of("id", id(r.get("id"))), 1, 0); rev = revs.isEmpty() ? null : revs.get(0); }
-            if (rev != null) rr.put("title", rev.get("title"));
-            rr.put("likeCount", db.likeCount(id(r.get("id")))); rr.put("commentCount", db.commentCount(id(r.get("id"))));
+            rr.put("likeCount", number(r.get("like_count")));
+            rr.put("commentCount", number(r.get("comment_count")));
             return rr; }).toList(), "total", total, "page", valid, "pageSize", size);
     }
 
@@ -432,7 +429,6 @@ public class CommunityService {
         long expertProfileId = id(body.get("expertProfileId"));
         var profile = raw("expert_profile", expertProfileId);
         if (!"ACTIVE".equals(String.valueOf(profile.get("status")))) throw CommunityException.conflict("专家资格无效");
-        var before = q.get("assigned_expert_id");
         db.update("expert_question", questionId, Map.of("assigned_expert_id", expertProfileId, "status", "PENDING_ACCEPT"));
         var after = new LinkedHashMap<>(q); after.put("assigned_expert_id", expertProfileId); after.put("status", "PENDING_ACCEPT");
         audit(actor, "expert_question", questionId, q, after, "ASSIGN_QUESTION", "分派问题给专家");
@@ -462,6 +458,7 @@ public class CommunityService {
         if (!"PENDING_ACCEPT".equals(String.valueOf(q.get("status")))) throw CommunityException.conflict("当前状态不可拒收");
         db.update("expert_question", questionId, Map.of("assigned_expert_id", null, "status", "UNASSIGNED"));
         audit(actor, "expert_question", questionId, q, Map.of("status", "UNASSIGNED"), "REJECT_QUESTION", "专家拒收，退回待分配");
+        notifications.send(id(q.get("asker_id")), "QUESTION_REJECTED", "EXPERT_QUESTION", questionId, "专家暂时无法受理，你的问题已退回待重新分配");
         return output(raw("expert_question", questionId));
     }
 
@@ -512,6 +509,19 @@ public class CommunityService {
         Map<String,Object> after = new LinkedHashMap<>(q); after.put("status", "CLOSED"); after.put("is_public", isPublic);
         db.update("expert_question", questionId, Map.of("status", "CLOSED", "is_public", isPublic));
         audit(actor, "expert_question", questionId, q, after, "CLOSE_QUESTION", "关闭问题");
+        // 通知对方：提问人关闭→通知受理专家；管理员关闭→通知提问人（及受理专家）
+        if (isAsker) {
+            if (q.get("assigned_expert_id") != null) {
+                var profile = raw("expert_profile", id(q.get("assigned_expert_id")));
+                notifications.send(id(profile.get("user_id")), "QUESTION_CLOSED", "EXPERT_QUESTION", questionId, "提问人已关闭问题");
+            }
+        } else {
+            notifications.send(id(q.get("asker_id")), "QUESTION_CLOSED", "EXPERT_QUESTION", questionId, "你的问题已被管理员关闭");
+            if (q.get("assigned_expert_id") != null) {
+                var profile = raw("expert_profile", id(q.get("assigned_expert_id")));
+                notifications.send(id(profile.get("user_id")), "QUESTION_CLOSED", "EXPERT_QUESTION", questionId, "问题已被管理员关闭");
+            }
+        }
         return output(raw("expert_question", questionId));
     }
 

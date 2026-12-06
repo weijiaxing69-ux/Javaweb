@@ -30,6 +30,15 @@ public class CommunitySql {
     }
     public String select(Map<String,Object> p) { return "SELECT * FROM " + table(p) + " WHERE " + p.get("where") + " ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}"; }
     public String count(Map<String,Object> p) { return "SELECT COUNT(*) FROM " + table(p) + " WHERE " + p.get("where"); }
+    /** 帖子列表聚合查询：一条 SQL 带出 like_count / comment_count / title，消除逐行 N+1。表名与列名均为固定常量，仅 where 由调用方白名单字段拼接。 */
+    public String selectPostSummaries(Map<String,Object> p) {
+        return "SELECT p.*, "
+            + "(SELECT COUNT(*) FROM post_like l WHERE l.post_id=p.id AND l.is_active=1) AS like_count, "
+            + "(SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.deleted_at IS NULL AND c.status='VISIBLE') AS comment_count, "
+            + "COALESCE((SELECT r.title FROM post_revision r WHERE r.id=p.published_revision_id), "
+            + "(SELECT r.title FROM post_revision r WHERE r.post_id=p.id ORDER BY r.id DESC LIMIT 1)) AS title "
+            + "FROM `post` p WHERE " + p.get("where") + " ORDER BY p.id DESC LIMIT #{limit} OFFSET #{offset}";
+    }
     public String lock(Map<String,Object> p) { return "SELECT * FROM " + table(p) + " WHERE id=#{id} FOR UPDATE"; }
     @SuppressWarnings("unchecked")
     List<String> keys(Map<String,Object> p) {
