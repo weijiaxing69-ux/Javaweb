@@ -21,13 +21,15 @@ async function load() {
 async function submit() {
   if (!form.value.observationId && !form.value.identifyTaskId) return alert('请填写观察或识别任务编号（二选一）')
   if (!form.value.opinion.trim()) return alert('请填写判断依据')
-  await createVerification({
-    observationId: form.value.observationId || null,
-    identifyTaskId: form.value.identifyTaskId || null,
-    conclusion: form.value.conclusion,
-    opinion: form.value.opinion,
-    concludedSpeciesId: form.value.concludedSpeciesId || null
-  })
+  try {
+    await createVerification({
+      observationId: form.value.observationId || null,
+      identifyTaskId: form.value.identifyTaskId || null,
+      conclusion: form.value.conclusion,
+      opinion: form.value.opinion,
+      concludedSpeciesId: form.value.concludedSpeciesId || null
+    })
+  } catch (e) { return alert(e.message) }
   showCreate.value = false
   form.value = { observationId: '', identifyTaskId: '', conclusion: 'CONFIRMED', opinion: '', concludedSpeciesId: '' }
   load()

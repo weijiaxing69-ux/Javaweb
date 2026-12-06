@@ -14,14 +14,18 @@ async function load() {
 async function approve() {
   const note = prompt('审核通过备注（可选）')
   if (note === null) return
-  await approveExpert(applicationId, { note: note || '' })
+  try {
+    await approveExpert(applicationId, { note: note || '' })
+  } catch (e) { return alert(e.message) }
   load()
 }
 
 async function reject() {
   const note = prompt('退回原因（必填）')
   if (!note) return
-  await returnApplication(applicationId, { note })
+  try {
+    await returnApplication(applicationId, { note })
+  } catch (e) { return alert(e.message) }
   load()
 }
 

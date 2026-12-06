@@ -13,7 +13,9 @@ const fileIds = computed(() =>
 
 async function submit() {
   if (!direction.value.trim()) return alert('请填写申请专业方向')
-  await applyExpert({ direction: direction.value, biography: biography.value, fileIds: fileIds.value })
+  try {
+    await applyExpert({ direction: direction.value, biography: biography.value, fileIds: fileIds.value })
+  } catch (e) { return alert(e.message) }
   message.value = '申请已提交，等待管理员审核'
   direction.value = ''
   biography.value = ''

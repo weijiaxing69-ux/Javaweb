@@ -22,7 +22,9 @@ async function load() {
 async function resolve(id, decision) {
   const note = prompt(decision === 'RESOLVED' ? '处理意见' : '驳回原因')
   if (note === null) return
-  await resolveReport(id, { decision, note })
+  try {
+    await resolveReport(id, { decision, note })
+  } catch (e) { return alert(e.message) }
   load()
 }
 

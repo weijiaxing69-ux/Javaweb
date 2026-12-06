@@ -69,6 +69,9 @@ public interface CommunityMapper {
     @Select("SELECT * FROM sys_user WHERE id=#{id} AND deleted_at IS NULL")
     Map<String,Object> user(long id);
 
+    @Select("<script>SELECT id, display_name FROM sys_user WHERE id IN <foreach collection='ids' item='i' open='(' separator=',' close=')'>#{i}</foreach> AND deleted_at IS NULL</script>")
+    List<Map<String,Object>> usersByIds(@Param("ids") List<Long> ids);
+
     @Select("SELECT r.role_code FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id WHERE ur.user_id=#{id}")
     List<String> roles(long id);
 

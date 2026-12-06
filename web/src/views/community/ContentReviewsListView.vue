@@ -21,14 +21,18 @@ async function load() {
 
 async function loadPending() {
   // 拉取待审核帖子（POST 状态 PENDING），供管理员选择审核
-  const data = await listPosts({ pageSize: 100 })
-  pendingPosts.value = data.items.filter(p => p.status === 'PENDING' || p.status === 'RETURNED')
+  try {
+    const data = await listPosts({ pageSize: 100 })
+    pendingPosts.value = data.items.filter(p => p.status === 'PENDING' || p.status === 'RETURNED')
+  } catch (e) { alert(e.message) }
 }
 
 async function submitDecide() {
   if (!decideForm.value.targetId) return alert('请选择审核对象')
   if (!decideForm.value.reason.trim()) return alert('请填写审核意见')
-  await decideContent(decideForm.value)
+  try {
+    await decideContent(decideForm.value)
+  } catch (e) { return alert(e.message) }
   showDecide.value = false
   decideForm.value = { targetType: 'POST_REVISION', targetId: '', decision: 'APPROVE', reason: '' }
   load(); loadPending()

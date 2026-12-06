@@ -21,14 +21,18 @@ async function load() {
 
 async function send() {
   if (!replyText.value.trim()) return
-  await addMessage(questionId, { messageType: replyType.value, content: replyText.value })
+  try {
+    await addMessage(questionId, { messageType: replyType.value, content: replyText.value })
+  } catch (e) { return alert(e.message) }
   replyText.value = ''
   load()
 }
 
 async function close() {
   const pub = confirm('是否公开此问答？（确定=公开，取消=不公开）')
-  await closeQuestion(questionId, { isPublic: pub })
+  try {
+    await closeQuestion(questionId, { isPublic: pub })
+  } catch (e) { return alert(e.message) }
   load()
 }
 
@@ -40,7 +44,9 @@ async function openAssign() {
 
 async function doAssign() {
   if (!assignExpertId.value) return alert('请选择专家')
-  await assignQuestion(questionId, { expertProfileId: assignExpertId.value })
+  try {
+    await assignQuestion(questionId, { expertProfileId: assignExpertId.value })
+  } catch (e) { return alert(e.message) }
   showAssign.value = false
   load()
 }

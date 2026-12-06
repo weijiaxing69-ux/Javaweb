@@ -77,6 +77,14 @@ public class CommunityService {
         catch (Exception ex) { throw CommunityException.bad("分页参数超出范围"); }
     }
     long number(Object v) { return v == null ? 0L : ((Number) v).longValue(); }
+    /** 统一分页解析：page/size 校验 + 越界回退到最后一页 + offset。 */
+    record Paging(int page, int size, int valid, int offset) {}
+    Paging page(Map<String,String> query, long total) {
+        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
+        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
+        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
+        return new Paging(page, size, valid, (valid - 1) * size);
+    }
 
     // ============ 审计与通知 ============
 
@@ -104,7 +112,7 @@ public class CommunityService {
         // 创建首个版本（草稿）
         Map<String,Object> rev = new LinkedHashMap<>();
         rev.put("post_id", postId); rev.put("revision_no", 1);
-        rev.put("title", str(body, "title", "")); rev.put("body", str(body, "body", ""));
+        rev.put("title", str(body, "title", "", 200)); rev.put("body", str(body, "body", "", 10000));
         if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
         db.insert("post_revision", rev);
         audit(actor, "post", postId, null, post, "CREATE_POST", "创建帖子草稿");
@@ -120,8 +128,8 @@ public class CommunityService {
         Map<String,Object> rev = new LinkedHashMap<>();
         rev.put("post_id", postId);
         rev.put("revision_no", (int) db.revisionCount(postId) + 1);
-        rev.put("title", body.get("title") == null ? "" : body.get("title").toString().trim());
-        rev.put("body", body.get("body") == null ? "" : body.get("body").toString());
+        rev.put("title", str(body, "title", "", 200).trim());
+        rev.put("body", str(body, "body", "", 10000));
         if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
         rev.put("status", "DRAFT");
         db.insert("post_revision", rev);
@@ -171,8 +179,6 @@ public class CommunityService {
     }
 
     public Map<String,Object> listPosts(Actor actor, Map<String,String> query) {
-        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
-        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
         boolean showAll = actor.admin();
         // 公开列表：游客/普通用户只看到 PUBLISHED；作者可另查自己的
         String where = showAll ? "deleted_at IS NULL" : "(deleted_at IS NULL AND (status='PUBLISHED' OR author_id=#{args.self}))";
@@ -186,13 +192,13 @@ public class CommunityService {
         // mine=true：只看自己发布的帖子（含草稿/待审/退回等非公开状态）
         if ("true".equalsIgnoreCase(query.getOrDefault("mine", ""))) where += " AND author_id=#{args.self}";
         long total = db.count("post", where, args);
-        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
-        var rows = db.selectPostSummaries(where, args, size, (valid - 1) * size);
+        var p = page(query, total);
+        var rows = db.selectPostSummaries(where, args, p.size(), p.offset());
         // 标题/点赞数/评论数已由聚合查询一条 SQL 返回（消除逐行 N+1）
         return Map.of("items", rows.stream().map(r -> { var rr = output(r);
             rr.put("likeCount", number(r.get("like_count")));
             rr.put("commentCount", number(r.get("comment_count")));
-            return rr; }).toList(), "total", total, "page", valid, "pageSize", size);
+            return rr; }).toList(), "total", total, "page", p.valid(), "pageSize", p.size());
     }
 
     // ============ 评论 ============
@@ -201,7 +207,7 @@ public class CommunityService {
     public Map<String,Object> createComment(Actor actor, long postId, Map<String,Object> body) {
         var post = db.post(postId);
         if (post == null || !"PUBLISHED".equals(String.valueOf(post.get("status")))) throw new CommunityException(409, "帖子未公开，无法评论");
-        String content = str(body, "content", "").trim();
+        String content = str(body, "content", "", 5000).trim();
         if (content.isBlank()) throw CommunityException.bad("评论内容不能为空");
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("post_id", postId); row.put("author_id", actor.id()); row.put("content", content); row.put("status", "VISIBLE");
@@ -212,18 +218,16 @@ public class CommunityService {
     }
 
     public Map<String,Object> listComments(Actor actor, long postId, Map<String,String> query) {
-        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
-        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
         var post = db.post(postId);
         if (post == null) throw new CommunityException(404, "帖子不存在");
         String where = "post_id=#{args.postId} AND deleted_at IS NULL AND status='VISIBLE'";
         Map<String,Object> args = new HashMap<>(); args.put("postId", postId);
         long total = db.count("comment", where, args);
-        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
-        var rows = db.select("comment", where, args, size, (valid - 1) * size);
+        var p = page(query, total);
+        var rows = db.select("comment", where, args, p.size(), p.offset());
         // 每条评论标注是否本人，供前端精确渲染删除按钮
         var items = rows.stream().map(r -> { var rr = output(r); rr.put("mine", id(r.get("author_id")) == actor.id()); return rr; }).toList();
-        return Map.of("items", items, "total", total, "page", valid, "pageSize", size);
+        return Map.of("items", items, "total", total, "page", p.valid(), "pageSize", p.size());
     }
 
     // ============ 点赞 ============
@@ -256,7 +260,7 @@ public class CommunityService {
         boolean hasPost = body.get("postId") != null;
         boolean hasComment = body.get("commentId") != null;
         if (hasPost == hasComment) throw CommunityException.bad("必须且只能指定 postId 或 commentId 其一");
-        String reason = str(body, "reason", "").trim();
+        String reason = str(body, "reason", "", 1000).trim();
         if (reason.isBlank()) throw CommunityException.bad("举报原因不能为空");
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("reporter_id", actor.id()); row.put("reason", reason); row.put("status", "PENDING");
@@ -275,7 +279,7 @@ public class CommunityService {
         if (!"PENDING".equals(String.valueOf(report.get("status")))) throw CommunityException.conflict("举报已处理");
         String decision = str(body, "decision", "");
         if (!Set.of("RESOLVED","REJECTED").contains(decision)) throw CommunityException.bad("处理结果无效");
-        String note = str(body, "note", "");
+        String note = str(body, "note", "", 1000);
         Map<String,Object> after = new LinkedHashMap<>(report);
         after.put("status", decision); after.put("handled_by", actor.id()); after.put("handle_note", note);
         db.update("report", reportId, Map.of("status", decision, "handled_by", actor.id(), "handle_note", note));
@@ -293,7 +297,7 @@ public class CommunityService {
         long targetId = id(body.get("targetId"));
         String decision = str(body, "decision", "");
         if (!Set.of("APPROVE","RETURN","REJECT","OFFLINE").contains(decision)) throw CommunityException.bad("审核决定无效");
-        String reason = str(body, "reason", "").trim();
+        String reason = str(body, "reason", "", 1000).trim();
         if (reason.isBlank()) throw CommunityException.bad("请填写审核意见");
 
         Map<String,Object> review = new LinkedHashMap<>();
@@ -333,7 +337,7 @@ public class CommunityService {
 
     @Transactional
     public Map<String,Object> applyExpert(Actor actor, Map<String,Object> body) {
-        String direction = str(body, "direction", "").trim();
+        String direction = str(body, "direction", "", 160).trim();
         if (direction.isBlank()) throw CommunityException.bad("请填写申请专业方向");
         if (db.expertProfile(actor.id()) != null) throw CommunityException.conflict("已是认证专家");
         // 存在待审申请则拒绝重复提交
@@ -343,7 +347,7 @@ public class CommunityService {
         row.put("user_id", actor.id());
         row.put("application_no", (int) db.applicationCount(actor.id()) + 1);
         row.put("direction", direction);
-        row.put("biography", body.get("biography") == null ? "" : body.get("biography").toString());
+        row.put("biography", str(body, "biography", "", 5000));
         row.put("status", "PENDING");
         db.insert("expert_application", row);
         long aid = id(row.get("id"));
@@ -363,7 +367,7 @@ public class CommunityService {
         var app = raw("expert_application", applicationId);
         if (!"PENDING".equals(String.valueOf(app.get("status")))) throw CommunityException.conflict("申请已处理");
         long userId = id(app.get("user_id"));
-        String note = str(body, "note", "");
+        String note = str(body, "note", "", 1000);
         // 同一事务：更新申请 + 创建/恢复 expert_profile + 授予 EXPERT 角色 + 递增 auth_version
         db.update("expert_application", applicationId, Map.of("status", "APPROVED", "reviewed_by", actor.id(), "reviewed_at", LocalDateTime.now(), "review_note", note));
         var profile = db.lockExpertProfile(userId);
@@ -393,7 +397,7 @@ public class CommunityService {
         if (!actor.admin()) throw new CommunityException(403, "仅管理员可审核");
         var app = raw("expert_application", applicationId);
         if (!"PENDING".equals(String.valueOf(app.get("status")))) throw CommunityException.conflict("申请已处理");
-        String note = str(body, "note", "").trim();
+        String note = str(body, "note", "", 1000).trim();
         if (note.isBlank()) throw CommunityException.bad("请填写退回原因");
         db.update("expert_application", applicationId, Map.of("status", "RETURNED", "reviewed_by", actor.id(), "reviewed_at", LocalDateTime.now(), "review_note", note));
         audit(actor, "expert_application", applicationId, app, Map.of("status", "RETURNED"), "RETURN_EXPERT", "退回专家申请");
@@ -405,11 +409,11 @@ public class CommunityService {
 
     @Transactional
     public Map<String,Object> createQuestion(Actor actor, Map<String,Object> body) {
-        String title = str(body, "title", "").trim();
+        String title = str(body, "title", "", 200).trim();
         if (title.isBlank()) throw CommunityException.bad("请填写问题标题");
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("asker_id", actor.id()); row.put("title", title);
-        row.put("background", body.get("background") == null ? "" : body.get("background").toString());
+        row.put("background", str(body, "background", "", 5000));
         row.put("status", "UNASSIGNED"); row.put("is_public", 0);
         // 来源（观察/识别/智能回答）三选一，最多一个
         if (body.get("sourceObservationId") != null) row.put("source_observation_id", id(body.get("sourceObservationId")));
@@ -468,7 +472,7 @@ public class CommunityService {
         if (q == null) throw new CommunityException(404, "问题不存在");
         String type = str(body, "messageType", "");
         if (!Set.of("REPLY","SUPPLEMENT","REQUEST_SUPPLEMENT").contains(type)) throw CommunityException.bad("消息类型无效");
-        String content = str(body, "content", "").trim();
+        String content = str(body, "content", "", 5000).trim();
         if (content.isBlank()) throw CommunityException.bad("内容不能为空");
         boolean isExpert = actor.expert() && q.get("assigned_expert_id") != null && id(q.get("assigned_expert_id")) == actor.expertProfileId();
         boolean isAsker = id(q.get("asker_id")) == actor.id();
@@ -546,7 +550,7 @@ public class CommunityService {
         boolean hasObs = body.get("observationId") != null;
         boolean hasTask = body.get("identifyTaskId") != null;
         if (hasObs == hasTask) throw CommunityException.bad("观察与识别目标必须且只能指定一个");
-        String opinion = str(body, "opinion", "").trim();
+        String opinion = str(body, "opinion", "", 5000).trim();
         if (opinion.isBlank()) throw CommunityException.bad("请填写判断依据与意见");
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("expert_user_id", actor.id()); row.put("conclusion", conclusion); row.put("opinion", opinion);
@@ -564,8 +568,6 @@ public class CommunityService {
 
     public Map<String,Object> list(Actor actor, String resource, Map<String,String> query) {
         String table = table(resource);
-        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
-        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
         String where = scope(actor, table) + (soft(table) ? " AND deleted_at IS NULL" : "");
         Map<String,Object> args = new HashMap<>(); args.put("self", actor.id());
         // 通用筛选
@@ -582,9 +584,9 @@ public class CommunityService {
             where += " AND target_type=#{args.targetType}"; args.put("targetType", query.get("targetType"));
         }
         long total = db.count(table, where, args);
-        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
-        var rows = db.select(table, where, args, size, (valid - 1) * size);
-        return Map.of("items", rows.stream().map(this::output).toList(), "total", total, "page", valid, "pageSize", size);
+        var p = page(query, total);
+        var rows = db.select(table, where, args, p.size(), p.offset());
+        return Map.of("items", rows.stream().map(this::output).toList(), "total", total, "page", p.valid(), "pageSize", p.size());
     }
 
     public Map<String,Object> detail(Actor actor, String resource, long id) {
@@ -686,6 +688,12 @@ public class CommunityService {
         Object v = body.get(key);
         return v == null ? def : String.valueOf(v);
     }
+    /** 带长度上限的取值：超出即抛 400，避免落入数据库 VARCHAR 截断异常。 */
+    String str(Map<String,Object> body, String key, String def, int max) {
+        String s = str(body, key, def);
+        if (s.length() > max) throw CommunityException.bad(key + " 长度不能超过 " + max + " 字符");
+        return s;
+    }
 
     public Map<String,Object> readiness() {
         db.count("post", "1=0", Map.of());
@@ -694,17 +702,18 @@ public class CommunityService {
 
     // 专家目录列表（公开）
     public Map<String,Object> listExperts(Actor actor, Map<String,String> query) {
-        int page = integer(query.getOrDefault("page", "1"), 1, 1000000);
-        int size = integer(query.getOrDefault("pageSize", "20"), 1, 100);
         String where = "deleted_at IS NULL AND status='ACTIVE'";
         Map<String,Object> args = new HashMap<>();
         if (query.containsKey("direction") && !query.get("direction").isBlank()) { where += " AND direction LIKE #{args.direction}"; args.put("direction", "%" + query.get("direction") + "%"); }
         long total = db.count("expert_profile", where, args);
-        int valid = (int) Math.min(page, Math.max(1, (total + size - 1) / size));
-        var rows = db.select("expert_profile", where, args, size, (valid - 1) * size);
+        var p = page(query, total);
+        var rows = db.select("expert_profile", where, args, p.size(), p.offset());
+        // 批量取显示名，避免逐条查 sys_user 的 N+1
+        var userIds = rows.stream().map(r -> id(r.get("user_id"))).distinct().toList();
+        Map<Long,String> displayNames = new HashMap<>();
+        for (var u : db.usersByIds(userIds)) displayNames.put(id(u.get("id")), String.valueOf(u.get("display_name")));
         return Map.of("items", rows.stream().map(r -> { var rr = output(r);
-            var u = db.user(id(r.get("user_id")));
-            rr.put("displayName", u == null ? "" : u.get("display_name"));
-            return rr; }).toList(), "total", total, "page", valid, "pageSize", size);
+            rr.put("displayName", displayNames.getOrDefault(id(r.get("user_id")), ""));
+            return rr; }).toList(), "total", total, "page", p.valid(), "pageSize", p.size());
     }
 }
