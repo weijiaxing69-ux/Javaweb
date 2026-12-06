@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 public class CommunitySql {
     public static final Map<String,Set<String>> COLUMNS = new LinkedHashMap<>();
     static {
-        register("post", "author_id category observation_id status published_revision_id published_at deleted_at");
+        register("post", "author_id category observation_id status published_revision_id published_at simhash deleted_at");
         register("post_revision", "post_id revision_no title body status");
         register("comment", "post_id author_id content status deleted_at");
         register("post_like", "post_id user_id is_active");

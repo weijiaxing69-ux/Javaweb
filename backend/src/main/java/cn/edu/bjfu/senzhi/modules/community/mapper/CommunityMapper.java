@@ -90,6 +90,18 @@ public interface CommunityMapper {
     @Select("SELECT * FROM species WHERE id=#{id} AND deleted_at IS NULL AND review_status='APPROVED'")
     Map<String,Object> species(long id);
 
+    // —— 内容治理扩展：敏感词 + SimHash 相似检测 ——
+
+    /** 读取启用中的敏感词库（word + level），供 AC 自动机构建。 */
+    @Select("SELECT word, level FROM sensitive_word WHERE enabled=1")
+    List<Map<String,Object>> sensitiveWords();
+
+    /** 读取其它已公开帖子的 SimHash 指纹与标题，供汉明距离近似重复检测（排除自身）。 */
+    @Select("SELECT p.id, p.simhash, COALESCE((SELECT r.title FROM post_revision r WHERE r.id=p.published_revision_id), "
+        + "(SELECT r.title FROM post_revision r WHERE r.post_id=p.id ORDER BY r.id DESC LIMIT 1)) AS title "
+        + "FROM post p WHERE p.id<>#{id} AND p.deleted_at IS NULL AND p.status='PUBLISHED' AND p.simhash IS NOT NULL")
+    List<Map<String,Object>> publishedSimhashes(long id);
+
     @Select("SELECT * FROM observation WHERE id=#{id} AND deleted_at IS NULL")
     Map<String,Object> observation(long id);
 

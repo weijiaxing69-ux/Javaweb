@@ -448,6 +448,7 @@ CREATE TABLE `post` (
   `observation_id` BIGINT UNSIGNED NULL COMMENT '关联观察',
   `status` VARCHAR(32) NOT NULL DEFAULT 'DRAFT' COMMENT '帖子状态；取值 DRAFT,PENDING,PUBLISHED,RETURNED,OFFLINE',
   `published_revision_id` BIGINT UNSIGNED NULL COMMENT '当前公开版本',
+  `simhash` BIGINT NULL COMMENT '正文SimHash指纹（64位有符号，相似检测用；成员4扩展）',
   `published_at` DATETIME(3) NULL COMMENT '发布时间',
   `deleted_at` DATETIME(3) NULL COMMENT '逻辑删除时间，空表示有效',
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
@@ -574,6 +575,19 @@ CREATE TABLE `verification` (
   CONSTRAINT `ck_verification_1` CHECK ((observation_id IS NOT NULL) + (identify_task_id IS NOT NULL) = 1),
   CONSTRAINT `ck_verification_2` CHECK (conclusion IN ('CONFIRMED','NEED_MATERIAL','UNCERTAIN'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='专业复核结论';
+
+CREATE TABLE `sensitive_word` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
+  `word` VARCHAR(64) NOT NULL COMMENT '敏感词',
+  `level` VARCHAR(16) NOT NULL DEFAULT 'REVIEW' COMMENT '处置等级；取值 BLOCK（拦截）,REVIEW（仅提示）',
+  `category` VARCHAR(32) NULL COMMENT '分类（可选，如 违法/低俗/广告）',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否启用',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_1` (`word`),
+  CONSTRAINT `ck_sensitive_word_1` CHECK (level IN ('BLOCK','REVIEW'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='敏感词库（成员4扩展）';
 
 CREATE TABLE `project` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',

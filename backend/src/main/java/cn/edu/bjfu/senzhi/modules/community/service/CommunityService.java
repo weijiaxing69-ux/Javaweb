@@ -25,11 +25,18 @@ public class CommunityService {
         "experts","expert_profile","expert-questions","expert_question","expert-messages","expert_message",
         "verifications","verification");
 
+    /** 热度排序时一次性取回全部匹配行做内存精确排序的上限（远超课程规模，避免截断）。 */
+    private static final int ALL_ROWS = Integer.MAX_VALUE;
+
     private final CommunityMapper db;
     private final ObjectMapper json;
     private final TransactionTemplate transactions;
     private final OperationAuditService auditService;
     private final NotificationService notifications;
+
+    // —— 内容治理缓存：敏感词 AC 自动机及其等级映射，懒加载 + 可手动刷新 ——
+    private volatile SensitiveWordFilter sensitiveFilter;
+    private volatile Map<String,String> sensitiveLevel = Map.of();
 
     public CommunityService(CommunityMapper db, ObjectMapper json, TransactionTemplate transactions,
                             OperationAuditService auditService, NotificationService notifications) {
@@ -97,12 +104,88 @@ public class CommunityService {
         auditService.success(a.id(), a.role(), action, table.toUpperCase(Locale.ROOT), key, Map.of("reason", reason));
     }
 
+    // ============ 内容治理（论文支撑：AC 自动机 / SimHash / Wilson 下界） ============
+
+    /** 懒加载敏感词 AC 自动机（双检锁）。词库首次使用时从 sensitive_word 表装载。 */
+    private SensitiveWordFilter filter() {
+        SensitiveWordFilter f = sensitiveFilter;
+        if (f == null) {
+            synchronized (this) {
+                f = sensitiveFilter;
+                if (f == null) {
+                    Map<String,String> levels = new HashMap<>();
+                    List<String> words = new ArrayList<>();
+                    for (var w : db.sensitiveWords()) {
+                        String word = String.valueOf(w.get("word"));
+                        String level = String.valueOf(w.getOrDefault("level", "REVIEW"));
+                        levels.put(word, level);
+                        words.add(word);
+                    }
+                    sensitiveLevel = levels;
+                    f = new SensitiveWordFilter(words);
+                    sensitiveFilter = f;
+                }
+            }
+        }
+        return f;
+    }
+
+    /** 手动刷新敏感词库（仅管理员，重建 AC 自动机）。 */
+    public synchronized void reloadSensitiveWords(Actor actor) {
+        if (!actor.admin()) throw new CommunityException(403, "仅管理员可刷新敏感词库");
+        sensitiveFilter = null;
+        sensitiveLevel = Map.of();
+    }
+
+    /** 敏感词等级；未知词默认 REVIEW（只提示不拦截），避免误伤。 */
+    private String levelOf(String word) {
+        return sensitiveLevel.getOrDefault(word, "REVIEW");
+    }
+
+    /**
+     * 对若干文本片段做敏感词扫描。任意 BLOCK 级命中直接抛 400 拒绝；
+     * REVIEW 级命中收集去重后返回，供前端提示与审核参考。
+     */
+    private List<String> filterSensitive(String field, String... texts) {
+        List<String> hits = new ArrayList<>();
+        for (String t : texts) {
+            if (t == null || t.isBlank()) continue;
+            for (String word : filter().scan(t)) {
+                if ("BLOCK".equals(levelOf(word))) throw CommunityException.bad(field + " 包含违规内容，请修改后重试");
+                hits.add(word);
+            }
+        }
+        return hits.stream().distinct().toList();
+    }
+
+    /** 计算给定文本的 SimHash 指纹，并检索与之近似重复的已公开帖子（汉明距离 ≤ k）。 */
+    private List<Map<String,Object>> similarPosts(long selfId, String title, String body) {
+        long hash = SimHash.fingerprint((title == null ? "" : title) + "\n" + (body == null ? "" : body));
+        if (hash == 0L) return List.of();
+        List<Map<String,Object>> result = new ArrayList<>();
+        for (var cand : db.publishedSimhashes(selfId)) {
+            long other = number(cand.get("simhash"));
+            int distance = SimHash.hamming(hash, other);
+            if (distance <= SimHash.DEFAULT_MAX_DISTANCE) {
+                result.add(Map.of("id", id(cand.get("id")).toString(),
+                    "title", cand.get("title") == null ? "" : cand.get("title"),
+                    "distance", distance));
+            }
+        }
+        return result;
+    }
+
     // ============ 帖子 ============
 
     @Transactional
     public Map<String,Object> createPost(Actor actor, Map<String,Object> body) {
         String category = str(body, "category", "");
         if (!Set.of("NOTE","SCIENCE","IDENTIFICATION").contains(category)) throw CommunityException.bad("帖子分类无效");
+        // 先取标题/正文并做敏感词治理，避免非法内容先落库
+        String title = str(body, "title", "", 200).trim();
+        String text = str(body, "body", "", 10000);
+        if (title.isBlank()) throw CommunityException.bad("缺少标题");
+        List<String> sensitiveHits = filterSensitive("帖子", title, text);
         Map<String,Object> post = new LinkedHashMap<>();
         post.put("author_id", actor.id()); post.put("category", category);
         if (body.get("observationId") != null) { long oid = id(body.get("observationId")); if (db.observation(oid) == null) throw CommunityException.bad("关联观察不存在"); post.put("observation_id", oid); }
@@ -112,11 +195,12 @@ public class CommunityService {
         // 创建首个版本（草稿）
         Map<String,Object> rev = new LinkedHashMap<>();
         rev.put("post_id", postId); rev.put("revision_no", 1);
-        rev.put("title", str(body, "title", "", 200)); rev.put("body", str(body, "body", "", 10000));
-        if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
+        rev.put("title", title); rev.put("body", text);
         db.insert("post_revision", rev);
         audit(actor, "post", postId, null, post, "CREATE_POST", "创建帖子草稿");
-        return presentPost(actor, postId);
+        var result = presentPost(actor, postId);
+        if (!sensitiveHits.isEmpty()) result.put("sensitiveHits", sensitiveHits);
+        return result;
     }
 
     @Transactional
@@ -125,19 +209,24 @@ public class CommunityService {
         if (post == null) throw new CommunityException(404, "帖子不存在");
         if (id(post.get("author_id")) != actor.id()) throw new CommunityException(403, "仅作者可编辑");
         // 修改公开帖：新建待审版本，不覆盖公开版本
+        String title = str(body, "title", "", 200).trim();
+        String text = str(body, "body", "", 10000);
+        if (title.isBlank()) throw CommunityException.bad("缺少标题");
+        List<String> sensitiveHits = filterSensitive("帖子", title, text);
         Map<String,Object> rev = new LinkedHashMap<>();
         rev.put("post_id", postId);
         rev.put("revision_no", (int) db.revisionCount(postId) + 1);
-        rev.put("title", str(body, "title", "", 200).trim());
-        rev.put("body", str(body, "body", "", 10000));
-        if (rev.get("title").toString().isBlank()) throw CommunityException.bad("缺少标题");
+        rev.put("title", title);
+        rev.put("body", text);
         rev.put("status", "DRAFT");
         db.insert("post_revision", rev);
         audit(actor, "post", postId, post, post, "UPDATE_POST", "提交新版本，待重新审核");
-        return presentPost(actor, postId);
+        var result = presentPost(actor, postId);
+        if (!sensitiveHits.isEmpty()) result.put("sensitiveHits", sensitiveHits);
+        return result;
     }
 
-    /** 提交审核：将最新草稿版本置为 PENDING，帖子进入 PENDING。 */
+    /** 提交审核：将最新草稿版本置为 PENDING，帖子进入 PENDING；同时落 SimHash 指纹并做近似重复检测。 */
     @Transactional
     public Map<String,Object> submitPost(Actor actor, long postId) {
         var post = db.lockPost(postId);
@@ -147,11 +236,20 @@ public class CommunityService {
         if (revs.isEmpty()) throw CommunityException.bad("帖子没有内容版本");
         var latest = revs.get(0);
         long latestRevId = id(latest.get("id"));
+        // 计算最新版本正文的 SimHash 指纹，供后续近似重复检测（Charikar 2002）
+        long simhash = SimHash.fingerprint(String.valueOf(latest.get("title")) + "\n" + String.valueOf(latest.get("body")));
         db.update("post_revision", latestRevId, Map.of("status", "PENDING"));
-        db.update("post", postId, Map.of("status", "PENDING"));
+        Map<String,Object> postPatch = new LinkedHashMap<>();
+        postPatch.put("status", "PENDING");
+        if (simhash != 0L) postPatch.put("simhash", simhash);
+        db.update("post", postId, postPatch);
         var after = Map.of("status", "PENDING");
         audit(actor, "post", postId, post, after, "SUBMIT_POST", "提交审核");
-        return presentPost(actor, postId);
+        var result = presentPost(actor, postId);
+        // 近似重复提示（非阻断，仅供作者/审核参考，避免误判造成真实“误差”）
+        List<Map<String,Object>> similar = similarPosts(postId, String.valueOf(latest.get("title")), String.valueOf(latest.get("body")));
+        if (!similar.isEmpty()) result.put("similarPosts", similar);
+        return result;
     }
 
     public Map<String,Object> presentPost(Actor actor, long postId) {
@@ -193,12 +291,28 @@ public class CommunityService {
         if ("true".equalsIgnoreCase(query.getOrDefault("mine", ""))) where += " AND author_id=#{args.self}";
         long total = db.count("post", where, args);
         var p = page(query, total);
-        var rows = db.selectPostSummaries(where, args, p.size(), p.offset());
+        boolean hot = "hot".equalsIgnoreCase(query.getOrDefault("sort", ""));
+        var rows = hot
+            ? db.selectPostSummaries(where, args, ALL_ROWS, 0)
+            : db.selectPostSummaries(where, args, p.size(), p.offset());
         // 标题/点赞数/评论数已由聚合查询一条 SQL 返回（消除逐行 N+1）
-        return Map.of("items", rows.stream().map(r -> { var rr = output(r);
-            rr.put("likeCount", number(r.get("like_count")));
-            rr.put("commentCount", number(r.get("comment_count")));
-            return rr; }).toList(), "total", total, "page", p.valid(), "pageSize", p.size());
+        var items = rows.stream().map(r -> { var rr = output(r);
+            long likes = number(r.get("like_count")); long comments = number(r.get("comment_count"));
+            rr.put("likeCount", likes);
+            rr.put("commentCount", comments);
+            rr.put("hotScore", Wilson.hotScore(likes, comments)); // Wilson 95% 下界，小样本稳健热度分
+            return rr; }).toList();
+        // sort=hot：按 Wilson 下界降序（并列按发布时间倒序）后内存分页，保证全局精确排序
+        if (hot) {
+            items = items.stream()
+                .sorted(Comparator.comparingDouble((Map<String,Object> r) -> ((Number) r.get("hotScore")).doubleValue()).reversed()
+                    .thenComparing(r -> String.valueOf(r.getOrDefault("publishedAt", "")), Comparator.reverseOrder()))
+                .toList();
+            int from = Math.min(p.offset(), items.size());
+            int to = Math.min(from + p.size(), items.size());
+            items = items.subList(from, to);
+        }
+        return Map.of("items", items, "total", total, "page", p.valid(), "pageSize", p.size());
     }
 
     // ============ 评论 ============
@@ -209,12 +323,15 @@ public class CommunityService {
         if (post == null || !"PUBLISHED".equals(String.valueOf(post.get("status")))) throw new CommunityException(409, "帖子未公开，无法评论");
         String content = str(body, "content", "", 5000).trim();
         if (content.isBlank()) throw CommunityException.bad("评论内容不能为空");
+        List<String> sensitiveHits = filterSensitive("评论", content);
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("post_id", postId); row.put("author_id", actor.id()); row.put("content", content); row.put("status", "VISIBLE");
         db.insert("comment", row);
         long cid = id(row.get("id"));
         audit(actor, "comment", cid, null, row, "CREATE_COMMENT", "发表评论");
-        return output(raw("comment", cid));
+        var result = output(raw("comment", cid));
+        if (!sensitiveHits.isEmpty()) result.put("sensitiveHits", sensitiveHits);
+        return result;
     }
 
     public Map<String,Object> listComments(Actor actor, long postId, Map<String,String> query) {
@@ -411,9 +528,11 @@ public class CommunityService {
     public Map<String,Object> createQuestion(Actor actor, Map<String,Object> body) {
         String title = str(body, "title", "", 200).trim();
         if (title.isBlank()) throw CommunityException.bad("请填写问题标题");
+        String background = str(body, "background", "", 5000);
+        List<String> sensitiveHits = filterSensitive("问题", title, background);
         Map<String,Object> row = new LinkedHashMap<>();
         row.put("asker_id", actor.id()); row.put("title", title);
-        row.put("background", str(body, "background", "", 5000));
+        row.put("background", background);
         row.put("status", "UNASSIGNED"); row.put("is_public", 0);
         // 来源（观察/识别/智能回答）三选一，最多一个
         if (body.get("sourceObservationId") != null) row.put("source_observation_id", id(body.get("sourceObservationId")));
@@ -422,7 +541,9 @@ public class CommunityService {
         db.insert("expert_question", row);
         long qid = id(row.get("id"));
         audit(actor, "expert_question", qid, null, row, "ASK_QUESTION", "提交专家问题");
-        return output(raw("expert_question", qid));
+        var result = output(raw("expert_question", qid));
+        if (!sensitiveHits.isEmpty()) result.put("sensitiveHits", sensitiveHits);
+        return result;
     }
 
     @Transactional
@@ -474,6 +595,7 @@ public class CommunityService {
         if (!Set.of("REPLY","SUPPLEMENT","REQUEST_SUPPLEMENT").contains(type)) throw CommunityException.bad("消息类型无效");
         String content = str(body, "content", "", 5000).trim();
         if (content.isBlank()) throw CommunityException.bad("内容不能为空");
+        List<String> sensitiveHits = filterSensitive("消息", content);
         boolean isExpert = actor.expert() && q.get("assigned_expert_id") != null && id(q.get("assigned_expert_id")) == actor.expertProfileId();
         boolean isAsker = id(q.get("asker_id")) == actor.id();
         String status = String.valueOf(q.get("status"));
@@ -498,7 +620,9 @@ public class CommunityService {
             var expertProfile = raw("expert_profile", id(q.get("assigned_expert_id")));
             notifications.send(id(expertProfile.get("user_id")), "QUESTION_MESSAGE", "EXPERT_QUESTION", questionId, "你受理的问题有新的补充");
         }
-        return output(raw("expert_message", mid));
+        var result = output(raw("expert_message", mid));
+        if (!sensitiveHits.isEmpty()) result.put("sensitiveHits", sensitiveHits);
+        return result;
     }
 
     @Transactional

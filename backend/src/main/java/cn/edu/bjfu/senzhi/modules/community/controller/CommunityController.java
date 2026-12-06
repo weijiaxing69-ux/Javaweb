@@ -21,6 +21,9 @@ public class CommunityController {
 
     @GetMapping("/status") public Object status() { return ApiResponse.ok(data.readiness()); }
 
+    // —— 内容治理：敏感词库刷新（管理员，重建 AC 自动机） ——
+    @PostMapping("/sensitive-words/reload") public Object reloadSensitiveWords(HttpServletRequest req) { identity.csrf(req); data.reloadSensitiveWords(identity.current(req.getSession(false))); return ApiResponse.ok(Map.of("reloaded", true)); }
+
     // —— 帖子 ——
     @GetMapping("/posts") public Object posts(@RequestParam Map<String,String> query, HttpServletRequest req) { return ApiResponse.ok(data.listPosts(identity.current(req.getSession(false)), query)); }
     @GetMapping("/posts/{id:[0-9]+}") public Object post(@PathVariable long id, HttpServletRequest req) { return ApiResponse.ok(data.presentPost(identity.current(req.getSession(false)), id)); }
