@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { listContentReviews, decideContent, listPosts } from '../../../api/community'
+import { listContentReviews, decideContent, listPosts } from '../../../../services/community/index.js'
 
 const items = ref([])
 const total = ref(0)

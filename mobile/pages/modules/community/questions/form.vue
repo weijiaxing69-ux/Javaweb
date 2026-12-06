@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { createQuestion } from '../../../api/community'
+import { createQuestion } from '../../../../services/community/index.js'
 
 const title = ref('')
 const background = ref('')

@@ -1,9 +1,7 @@
-// 社区模块移动端 API 封装（uni-app）
-// 与桌面端 web/src/api/community/index.js 对应，复用同一套后端接口与业务 ID。
-import { getApiBaseUrl, getCsrfToken, setCsrfToken, setApiBaseUrl } from '../config/env'
-
-// 提供给登录模块：登录成功后注入 CSRF Token / 配置 API 基址。
-export { setCsrfToken, setApiBaseUrl }
+// 社区模块移动端 API（uni-app）
+// 对齐团队约定：服务层位于 mobile/services/{module}/，复用共享 http 封装（http.js 的 request）。
+// 与桌面端 web/src/api/community/index.js 对应同一套后端接口与业务 ID。
+import { request } from '../http.js'
 
 // 手动拼接 query string，替代 URLSearchParams（小程序环境不支持）。
 export function buildQuery(query = {}) {
@@ -16,42 +14,17 @@ export function buildQuery(query = {}) {
   return parts.length ? '?' + parts.join('&') : ''
 }
 
-// 统一请求封装：自动拼 API 基址、带 Cookie、写操作带 CSRF 头、解析统一响应结构。
+// 社区模块请求：自动补 /api/community 前缀，复用 request 的 Cookie/CSRF/401 处理。
+// options 与 http.js 的 request 一致：{ method, data, header }；为兼容旧调用同时接受 { body }。
 export function community(path, options = {}) {
-  const base = getApiBaseUrl()
-  return new Promise((resolve, reject) => {
-    uni.request({
-      url: (base || '') + '/api/community' + path,
-      method: options.method || 'GET',
-      data: options.body,
-      header: {
-        'Content-Type': 'application/json',
-        ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {}),
-        ...(options.header || {})
-      },
-      withCredentials: true,
-      success: (res) => {
-        const body = res.data || {}
-        // 未登录 / 登录失效：统一提示
-        if (res.statusCode === 401) {
-          reject(new Error('请先登录'))
-          return
-        }
-        if (res.statusCode !== 200 || body.code !== 'OK') {
-          reject(new Error(body.message || '请求失败'))
-          return
-        }
-        // 登录等接口可能在 data 里回传新的 csrfToken，持久化供后续写操作使用
-        if (body.data && body.data.csrfToken) setCsrfToken(body.data.csrfToken)
-        resolve(body.data)
-      },
-      fail: () => reject(new Error('网络连接失败，请检查网络'))
-    })
-  })
+  const { body, ...rest } = options
+  const opts = { ...rest }
+  if (body !== undefined && opts.data === undefined) opts.data = body
+  return request('/api/community' + path, opts)
 }
 
 export const get = (path) => community(path)
-export const write = (path, method, body) => community(path, { method, body })
+export const write = (path, method, body) => community(path, { method, data: body })
 export const post = (path, body) => write(path, 'POST', body)
 export const put = (path, body) => write(path, 'PUT', body)
 export const patch = (path, body) => write(path, 'PATCH', body)

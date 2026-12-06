@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getApplication, approveExpert, returnApplication } from '../../../api/community'
+import { getApplication, approveExpert, returnApplication } from '../../../../services/community/index.js'
 
 const applicationId = ref('')
 const app = ref(null)

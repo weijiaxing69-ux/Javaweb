@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { createPost } from '../../../api/community'
+import { createPost } from '../../../../services/community/index.js'
 
 const category = ref('NOTE')
 const categoryIndex = ref(0)

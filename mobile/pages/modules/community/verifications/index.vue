@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { listVerifications, createVerification } from '../../../api/community'
+import { listVerifications, createVerification } from '../../../../services/community/index.js'
 
 const items = ref([])
 const total = ref(0)

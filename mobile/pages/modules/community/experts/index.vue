@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { listExperts } from '../../../api/community'
+import { listExperts } from '../../../../services/community/index.js'
 
 const items = ref([])
 const total = ref(0)

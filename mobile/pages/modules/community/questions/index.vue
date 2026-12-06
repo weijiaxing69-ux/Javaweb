@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { listQuestions, acceptQuestion, rejectQuestion, assignQuestion, listExperts, batchDelete } from '../../../api/community'
+import { listQuestions, acceptQuestion, rejectQuestion, assignQuestion, listExperts, batchDelete } from '../../../../services/community/index.js'
 
 const items = ref([])
 const total = ref(0)

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { community, resolveReport } from '../../../api/community'
+import { community, resolveReport } from '../../../../services/community/index.js'
 
 const reportId = ref('')
 const report = ref(null)

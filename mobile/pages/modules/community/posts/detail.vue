@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getPost, listComments, createComment, like, unlike, submitPost, deletePost, createReport, deleteComment } from '../../../api/community'
+import { getPost, listComments, createComment, like, unlike, submitPost, deletePost, createReport, deleteComment } from '../../../../services/community/index.js'
 
 const postId = ref('')
 const post = ref(null)

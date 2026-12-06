@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { applyExpert } from '../../../api/community'
+import { applyExpert } from '../../../../services/community/index.js'
 
 const direction = ref('')
 const biography = ref('')

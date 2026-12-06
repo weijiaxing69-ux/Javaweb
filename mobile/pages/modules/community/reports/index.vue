@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { listReports, resolveReport } from '../../../api/community'
+import { listReports, resolveReport } from '../../../../services/community/index.js'
 
 const items = ref([])
 const total = ref(0)

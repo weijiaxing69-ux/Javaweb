@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { community } from '../../../api/community'
+import { community } from '../../../../services/community/index.js'
 
 const expertId = ref('')
 const expert = ref(null)

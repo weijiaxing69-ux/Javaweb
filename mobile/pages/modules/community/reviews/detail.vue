@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { community } from '../../../api/community'
+import { community } from '../../../../services/community/index.js'
 
 const reviewId = ref('')
 const review = ref(null)

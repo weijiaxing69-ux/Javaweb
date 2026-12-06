@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getQuestion, addMessage, closeQuestion, assignQuestion, listExperts } from '../../../api/community'
+import { getQuestion, addMessage, closeQuestion, assignQuestion, listExperts } from '../../../../services/community/index.js'
 
 const questionId = ref('')
 const question = ref(null)
