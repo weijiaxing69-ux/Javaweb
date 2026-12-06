@@ -54,7 +54,7 @@ npm ci
 npm run dev
 ```
 
-前端地址：http://localhost:5173 。后端健康检查：http://localhost:8080/api/health 。Servlet 示例：/teaching/servlet/echo；JSP 示例：/teaching/jsp。
+前端地址：http://localhost:5173 。后端健康检查：http://localhost:8080/api/health 。课程知识点示例：Servlet 为 `/teaching/servlet/echo`；JSP 动态列表与编辑为 `/teaching/jsp`；独立 JDBC 查询为 `/teaching/jdbc`；AOP 统计显示在 `/teaching/jsp` 页面。
 
 默认 scaffold 模式不连接数据库。接入实际业务库时，复制 backend/src/main/resources/application-local.example.yml 为同目录 application-local.yml，填写自己的连接信息，在 backend 目录使用 local 配置启动：
 
