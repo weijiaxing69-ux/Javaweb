@@ -17,7 +17,11 @@
 
 验证范围和结果以 docs/execution/verification.json 为准。默认健康接口只检测进程；显式启用 `-DatabaseChecks` 会运行数据库读写事务集成检查，测试夹具在事务结束时回滚。
 
+成员6功能1–3包含计划发布、无人机巡查与架次记录、现场执行/GPS到点核验及例外处理。明日汇报的本地演示数据、启动方式和演示顺序见[成员6功能1–3演示说明](docs/execution/member6-demo.md)；演示适配器仅在明确启用 `local,member6-demo` 时生效。
+
 IDEA 直接打开此 Platform 文件夹，并将根 pom.xml 作为 Maven 工程导入。Project SDK、Language Level 和 Maven Runner JRE 建议统一为 JDK 17。Spring Boot 使用内嵌 Tomcat，不需要单独配置外置 Tomcat。
+
+成员6功能1–3实现和构建记录见[阶段6记录](docs/execution/stage-6.md)。明日汇报的本地演示数据、启动方式和演示顺序见[成员6功能1–3演示说明](docs/execution/member6-demo.md)；演示适配器仅在明确启用 `local,member6-demo` 时生效。
 
 ## 工程目录
 

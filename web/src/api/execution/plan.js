@@ -2,6 +2,11 @@ import { request } from '../http.js'
 
 const planPath = taskId => `/api/execution/tasks/${encodeURIComponent(taskId)}/plan`
 const versionsPath = taskId => `/api/execution/tasks/${encodeURIComponent(taskId)}/plan-versions`
+const taskPath = taskId => `/api/execution/tasks/${encodeURIComponent(taskId)}`
+
+export function getPlanContext(taskId) {
+  return request(`${taskPath(taskId)}/context`)
+}
 
 export function getPlanDraft(taskId) {
   return request(planPath(taskId))

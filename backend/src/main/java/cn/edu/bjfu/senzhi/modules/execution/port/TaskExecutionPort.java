@@ -13,4 +13,13 @@ public interface TaskExecutionPort {
 
     /** Lock the task and enforce assignee, RUNNING state, and drone method before recording a flight. */
     TaskExecutionContext lockTaskForFlightRecording(String taskId, long actorId);
+
+    /** Lock the task and enforce assignee/RUNNING state before writing GPS evidence. */
+    TaskExecutionContext lockTaskForPositionRecording(String taskId, long actorId);
+
+    /** Lock the task and enforce assignee/RUNNING state before applying for an exception. */
+    TaskExecutionContext lockTaskForExceptionSubmission(String taskId, long actorId);
+
+    /** Enforce manager/reviewer permission for an exception decision. */
+    TaskExecutionContext requireCanReviewExceptions(String taskId, long actorId);
 }

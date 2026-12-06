@@ -1,4 +1,4 @@
 # 现场执行、验收与统计
 
-`plan.js`封装草稿、发布和计划历史API；`flights.js`封装开始执行和无人机架次API，均复用`services/request.js`。
-真实登录会话/CSRF、现场其他核验流程、验收与统计API仍待组内接入。
+`plan.js`封装任务上下文、草稿、发布和计划历史API；`flights.js`封装执行批次、现场定位、到达核验、例外处理和无人机架次API，均复用`services/request.js`。
+组内真实身份和任务服务端口仍待组长接入；本地成员6演示端口仅在显式启用 `member6-demo` 时存在。成果提交、验收与统计API不属于本次实现范围。

@@ -17,6 +17,12 @@
     "setting": {
       "urlCheck": true
     },
+    "permission": {
+      "scope.userLocation": {
+        "desc": "用于记录外业调查位置并核验是否到达计划点"
+      }
+    },
+    "requiredPrivateInfos": ["getLocation"],
     "usingComponents": true
   }
 }

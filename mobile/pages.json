@@ -65,6 +65,12 @@
       "style": {
         "navigationBarTitleText": "无人机架次记录"
       }
+    },
+    {
+      "path": "pages/modules/execution/tasks/field",
+      "style": {
+        "navigationBarTitleText": "现场执行与GPS核验"
+      }
     }
   ],
   "globalStyle": {

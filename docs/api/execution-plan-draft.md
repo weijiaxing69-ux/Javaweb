@@ -1,6 +1,6 @@
 # 成员6计划草稿接口合同
 
-状态：草稿持久化、GET/PUT、事务发布骨架、发布历史接口和桌面/小程序页面已实现；成员1/5的真实适配器尚未接入。缺少身份、任务权限、锁定或绑定适配器时，相关接口返回503，不得标记为已联调。
+状态：草稿持久化、GET/PUT、事务发布、发布历史和桌面/小程序页面已实现。`local,member6-demo` 下提供本地汇报适配器；组内真实身份、任务权限、锁定和绑定仍由组长接入，不能将本地演示标记为已完成共享联调。
 
 ## 已定业务边界
 
@@ -8,6 +8,8 @@
 - 成员5的TaskService提供上下文、计划绑定和受控状态变更；AssignmentService处理人员响应。
 - 同一后端调用Service。成员6不调用TaskMapper，不通过本机HTTP替代内部服务。
 - 微信小程序与桌面复用Java接口，操作者取Session，不接受前端userId或role授予权限。
+
+`GET /api/execution/tasks/{taskId}/context` 返回服务端任务号、执行方式、日期、状态、当前计划和可信WGS84任务边界，供计划地图展示及初始快照生成。计划页面绘制的样点、样线、无人机巡查区、起降点均保存为GeoJSON；小程序用本地示意图，不加载在线底图。
 
 ## 查询与保存
 
@@ -17,7 +19,7 @@ PUT /api/execution/tasks/{taskId}/plan：首次保存lockVersion=0；已存在�
 后端由PlanDraftMapper/PlanDraftService维护task_plan和plan_site；保存处于同一Spring事务内，先比较并递增lock_version，再替换本版全部点位。首次草稿利用数据库唯一约束避免并发建立多份草稿；版本号按该任务历史版本递增。数据库外键、JSON列和点位约束均保留。PlanAccessPort适配时还需检查任务状态是否允许编辑草稿。
 PlanAccessPort是成员1/5身份与任务范围校验的接入点；当前没有真实实现，因此local配置下GET/PUT在检查数据库前失败关闭并返回503，scaffold配置不注册数据库业务接口。接入后必须从服务端会话取身份，并由成员5检查任务访问范围；不能为了本地演示替换成请求体userId/role。
 
-桌面编辑页：`web/src/views/execution/TaskPlanView.vue`；小程序源码页：`mobile/pages/modules/execution/tasks/plan.vue`。两端可输入GeoJSON保存样点/样线，地图绘制、登录会话与CSRF由待确认的公共层提供；小程序尚未用真实AppID编译或真机验证。
+桌面编辑页：`web/src/views/execution/TaskPlanView.vue`；小程序源码页：`mobile/pages/modules/execution/tasks/plan.vue`。两端可绘制并编辑样点/样线、无人机巡查区和起降点。登录会话与CSRF仍由待确认的公共层提供；小程序源码未通过HBuilderX编译或真机定位验证。
 
 ## 无人机草稿字段（组内待确认）
 
@@ -92,4 +94,4 @@ TaskService.bindPublishedPlan → 提交。任一步失败全部回滚。发布�
 6. 为发布和重开安排同一应用层事务入口，避免两个Service相互注入形成循环依赖。
 
 建议HTTP：400参数、401未登录、403越权、404任务不存在、409状态/并发冲突；缺少跨模块适配器时503。
-重开复制草稿、地图绘制、真实Session/CSRF、成员5任务状态协作和小程序真机验证仍待完成。
+重开复制草稿、真实Session/CSRF、成员5任务状态协作和小程序真机验证仍待完成。功能1–3的本地演示说明见 `docs/execution/member6-demo.md`。
