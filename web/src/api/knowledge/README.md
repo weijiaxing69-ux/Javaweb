@@ -12,13 +12,16 @@
 | --- | --- |
 | 会话 | `POST/GET/DELETE /api/knowledge/session` |
 | 分类 | `GET /taxa`、`GET /taxa/tree`、`GET /taxa/{id}`、`POST /taxa`、`PATCH /taxa/{id}`、`DELETE /taxa/{id}` |
-| 物种 | `GET /species`、`GET /species/options`、`GET /species/{id}`、`GET /species/{id}/image`、`POST /species`、`PATCH /species/{id}`、`DELETE /species/{id}` |
+| 物种 | `GET /species`、`GET /species/options`、`GET /species/resolve`、`GET /species/{id}`、`GET /species/{id}/image`、`POST /species`、`PATCH /species/{id}`、`DELETE /species/{id}` |
 | 科普 | `GET /articles`、`GET /articles/{id}`、`POST /articles`、`PATCH /articles/{id}`、`POST /articles/{id}/submit`、`DELETE /articles/{id}` |
 | 收藏 | `GET /favorites`、`PUT /favorites/{speciesId}`、`DELETE /favorites/{speciesId}` |
 | 知识关系 | `GET /relations`、`POST /relations`、`PATCH /relations/{id}`、`DELETE /relations/{id}` |
 | 知识节点 | `GET /entities`、`POST /entities`、`PATCH /entities/{id}`、`DELETE /entities/{id}` |
 | 知识关系图 | `GET /species/{id}/graph` |
 | 知道问答 | `GET/POST /chat-sessions`、`GET/PATCH/DELETE /chat-sessions/{id}`、`GET/POST /chat-sessions/{id}/messages` |
+| 专家求助 | `POST /chat-sessions/{id}/expert-questions`、`GET /expert-questions`、`GET /expert-questions/{id}`、`POST /expert-questions/{id}/accept`、`POST /expert-questions/{id}/reply` |
 | 批量删除 | `POST /batch-delete`，`resource` 为 `taxa`/`species`/`articles`/`relations`/`favorites`/`chat-sessions` |
 
 响应统一为 `{ code, message, data }`；列表数据为 `{ items, total, page, pageSize }`。
+
+内容编辑的 `PATCH` 提交完整表单；物种/知识关系审核只提交 `{ reviewStatus }`，问答会话改名只提交 `{ title }`。

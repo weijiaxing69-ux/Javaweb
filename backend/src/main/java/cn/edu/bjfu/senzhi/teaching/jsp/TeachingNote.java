@@ -1,6 +1,11 @@
 package cn.edu.bjfu.senzhi.teaching.jsp;
 
-/** JSP 动态列表使用的 JavaBean；不可变，更新时创建新对象。 */
+/**
+ * JSP 动态列表使用的 JavaBean；不可变，更新时创建新对象。
+ *
+ * <p>JSP 通过 ${note.title} 这样的 EL 表达式读取属性，
+ * 本质上会调用对应的 getTitle() 方法，因此 getter 命名必须符合 JavaBean 规范。</p>
+ */
 public class TeachingNote {
     private final long id;
     private final String title;

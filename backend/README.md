@@ -19,4 +19,4 @@ IDEA 直接运行 main 时需包含 provided 依赖；优先使用 Maven 或附�
 4. backend 目录执行 `mvn spring-boot:run -Dspring-boot.run.profiles=local`，或者设置 SPRING_PROFILES_ACTIVE=local。
 5. 后续测试实际数据库读写；/api/health 只检测进程，不证明数据库连接成功。
 
-现有示例不是完整的 JSP 业务列表/编辑、JavaBean/各作用域和独立 JDBC 交付，仍需后续开发。
+现有知识模块已按 `controller -> service -> mapper -> entity` 分层：请求使用 `dto` 记录类，MyBatis 直接返回实体，Service 组装 `view` 响应；SQL 位于 `src/main/resources/mapper/knowledge/KnowledgeMapper.xml`。教学示例位于 `teaching/`，与业务接口分离。

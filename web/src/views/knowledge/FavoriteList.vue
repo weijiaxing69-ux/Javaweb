@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { categoryLabels, reviewLabels } from './utils.js'
 
+// 我的收藏：只显示当前用户已收藏且已审核的物种，支持分页和取消收藏。
 const rows = ref([])
 const total = ref(0)
 const loading = ref(true)
@@ -27,6 +28,7 @@ async function load() {
   }
 }
 
+// 取消收藏用 DELETE /favorites/{speciesId}；成功后重新加载，保持分页数据一致。
 async function remove(row) {
   if (!confirm(`取消收藏“${row.nameZh}”？`)) return
   saving.value = true

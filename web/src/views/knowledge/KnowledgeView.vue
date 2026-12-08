@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge, resetKnowledgeSession, write } from '../../api/knowledge/index.js'
 import './knowledge.css'
 
+// 知识模块的父页面：负责登录状态、权限计算和二级导航。
+// 子页面通过 inject 拿到 session/canReview，不需要每个页面重复请求登录信息。
 const route = useRoute()
 const router = useRouter()
 const session = ref(null)
@@ -13,13 +15,16 @@ const error = ref('')
 const notice = ref('')
 const credentials = reactive({ username: '', password: '' })
 
+// 专家或系统管理员可以审核、维护分类/物种/知识节点；只有管理员能维护分类树。
 const canReview = computed(() => Boolean(session.value && (session.value.admin || session.value.roles?.includes('EXPERT'))))
 const canAdmin = computed(() => Boolean(session.value?.admin))
 
+// provide/inject 是 Vue 的跨层级传值方式，避免逐层传 props。
 provide('knowledgeSession', session)
 provide('knowledgeCanReview', canReview)
 provide('knowledgeCanAdmin', canAdmin)
 
+// 导航项按权限动态生成：知识节点维护只对专家/管理员显示。
 const tabs = computed(() => [
   ['/knowledge', '概览'],
   ['/knowledge/taxa', '分类树'],
@@ -28,9 +33,10 @@ const tabs = computed(() => [
   ['/knowledge/favorites', '我的收藏'],
   ['/knowledge/relations', '知识关系'],
   ['/knowledge/chat', '知道问答'],
-  ...(canReview.value ? [['/knowledge/entities', '知识节点']] : [])
+  ...(canReview.value ? [['/knowledge/entities', '知识节点'], ['/knowledge/expert-questions', '专家问题']] : [])
 ])
 
+// 页面加载时先读取 /session；401 表示未登录，不当作错误提示。
 async function boot() {
   loading.value = true
   try {
@@ -43,6 +49,7 @@ async function boot() {
   }
 }
 
+// 登录成功后，api 层会保存 csrfToken；这里清空密码框并跳回模块首页。
 async function login() {
   submitting.value = true
   error.value = ''
@@ -62,6 +69,7 @@ async function login() {
   }
 }
 
+// 退出登录：DELETE /session，后端会销毁 Session；前端同时清空本地 CSRF Token。
 async function logout() {
   try {
     await write('/session', 'DELETE')
@@ -73,6 +81,7 @@ async function logout() {
   router.push('/knowledge')
 }
 
+// 监听 api 层广播的 401 事件，统一回到登录表单。
 function expired() {
   const hadSession = Boolean(session.value)
   resetKnowledgeSession()
@@ -85,8 +94,10 @@ onMounted(() => {
   boot()
 })
 
+// 组件卸载时移除全局事件监听，避免重复绑定和内存泄漏。
 onBeforeUnmount(() => window.removeEventListener('senzhi:knowledge-expired', expired))
 
+// 切换路由时清空上一页的提示信息。
 watch(() => route.path, () => {
   error.value = ''
   notice.value = ''

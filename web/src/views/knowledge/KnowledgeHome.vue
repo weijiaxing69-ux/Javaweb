@@ -3,6 +3,7 @@ import { inject, onMounted, ref } from 'vue'
 import { knowledge } from '../../api/knowledge/index.js'
 import { categoryLabels } from './utils.js'
 
+// 知识模块概览页：并行读取四个统计接口，任一失败不影响其他卡片显示。
 const session = inject('knowledgeSession')
 const canReview = inject('knowledgeCanReview')
 const stats = ref({ species: 0, articles: 0, favorites: 0, sessions: 0 })
@@ -12,6 +13,7 @@ const error = ref('')
 
 onMounted(async () => {
   loading.value = true
+  // allSettled 与 all 的区别：不会因为一个接口失败就整体中断。
   const results = await Promise.allSettled([
     knowledge('/species?pageSize=6&reviewStatus=APPROVED'),
     knowledge('/articles?pageSize=1&status=PUBLISHED'),
@@ -25,6 +27,7 @@ onMounted(async () => {
   if (results[1].status === 'fulfilled') stats.value.articles = results[1].value.total
   if (results[2].status === 'fulfilled') stats.value.favorites = results[2].value.total
   if (results[3].status === 'fulfilled') stats.value.sessions = results[3].value.total
+  // 只有四个都失败时才把首页判定为数据读取失败。
   if (results.every(item => item.status === 'rejected')) error.value = results[0].reason?.message || '数据读取失败'
   loading.value = false
 })

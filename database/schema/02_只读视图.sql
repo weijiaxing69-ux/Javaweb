@@ -4,6 +4,8 @@
 
 -- 视图没有所需日期/范围维度时，对基础表带相同过滤重新聚合，不能事后用不完整维度猜算。
 
+-- 知识模块使用：物种详情页的“样本图片/音频/记录”计数来自这个视图。
+-- 只统计已审核且未删除的样本，避免把待审数据暴露给普通用户。
 CREATE OR REPLACE SQL SECURITY INVOKER VIEW `v_species_sample_counts` AS
 SELECT s.id AS species_id,s.name_zh,s.category,
  COALESCE(m.image_count,0) AS image_count,COALESCE(m.audio_count,0) AS audio_count,

@@ -1,0 +1,516 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  知识模块 Mapper XML。
+  与 KnowledgeMapper.java 的方法名一一对应；resultType 全部是实体/强类型投影。
+  表名和列名写在 XML 常量中，不再由请求参数决定，消除了通用动态 SQL 的注入面。
+-->
+<mapper namespace="cn.edu.bjfu.senzhi.modules.knowledge.mapper.KnowledgeMapper">
+
+    <sql id="taxonWhere">
+        deleted_at IS NULL
+        <if test="parentId != null">AND parent_id=#{parentId}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (name_zh LIKE CONCAT('%',#{keyword},'%')
+                 OR scientific_name LIKE CONCAT('%',#{keyword},'%'))
+        </if>
+    </sql>
+
+    <sql id="speciesWhere">
+        deleted_at IS NULL
+        <if test="approvedOnly">AND review_status='APPROVED'</if>
+        <if test="reviewStatus != null and reviewStatus != '' and approvedOnly == false">
+            AND review_status=#{reviewStatus}
+        </if>
+        <if test="taxonId != null">AND taxon_id=#{taxonId}</if>
+        <if test="category != null and category != ''">AND category=#{category}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (name_zh LIKE CONCAT('%',#{keyword},'%')
+                 OR scientific_name LIKE CONCAT('%',#{keyword},'%'))
+        </if>
+    </sql>
+
+    <sql id="articleWhere">
+        deleted_at IS NULL
+        <if test="mine">AND author_id=#{userId}</if>
+        <if test="mine == false and admin == false">AND status='PUBLISHED'</if>
+        <if test="status != null and status != ''">AND status=#{status}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%',#{keyword},'%') OR body LIKE CONCAT('%',#{keyword},'%'))
+        </if>
+    </sql>
+
+    <sql id="entityWhere">
+        deleted_at IS NULL
+        <if test="type != null and type != ''">AND entity_type=#{type}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%',#{keyword},'%') OR description LIKE CONCAT('%',#{keyword},'%'))
+        </if>
+    </sql>
+
+    <!--
+      关系可见性：普通用户只能看到已审核关系，且两端节点都必须公开。
+      物种节点要求物种已审核，文章节点要求文章已发布；独立概念节点始终可见。
+    -->
+    <sql id="relationWhere">
+        deleted_at IS NULL
+        <if test="onlyApprovedVisible">
+            AND review_status='APPROVED'
+            AND EXISTS (SELECT 1 FROM knowledge_entity e
+                LEFT JOIN species s ON s.id=e.species_id
+                LEFT JOIN article a ON a.id=e.article_id
+                WHERE e.id=subject_id AND e.deleted_at IS NULL
+                  AND (e.species_id IS NULL OR (s.deleted_at IS NULL AND s.review_status='APPROVED'))
+                  AND (e.article_id IS NULL OR (a.deleted_at IS NULL AND a.status='PUBLISHED')))
+            AND EXISTS (SELECT 1 FROM knowledge_entity e
+                LEFT JOIN species s ON s.id=e.species_id
+                LEFT JOIN article a ON a.id=e.article_id
+                WHERE e.id=object_id AND e.deleted_at IS NULL
+                  AND (e.species_id IS NULL OR (s.deleted_at IS NULL AND s.review_status='APPROVED'))
+                  AND (e.article_id IS NULL OR (a.deleted_at IS NULL AND a.status='PUBLISHED')))
+        </if>
+        <if test="reviewStatus != null and reviewStatus != ''">AND review_status=#{reviewStatus}</if>
+        <if test="subjectId != null">AND subject_id=#{subjectId}</if>
+        <if test="objectId != null">AND object_id=#{objectId}</if>
+        <if test="keyword != null and keyword != ''">AND predicate LIKE CONCAT('%',#{keyword},'%')</if>
+    </sql>
+
+    <!-- ==================== 分类 ==================== -->
+
+    <select id="taxonCount" resultType="long">SELECT COUNT(*) FROM taxon WHERE deleted_at IS NULL</select>
+
+    <select id="findTaxonById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Taxon">
+        SELECT * FROM taxon WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="lockTaxon" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Taxon">
+        SELECT * FROM taxon WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="findTaxa" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Taxon">
+        SELECT * FROM taxon WHERE <include refid="taxonWhere"/>
+        ORDER BY sort_no ASC,id ASC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTaxa" resultType="long">
+        SELECT COUNT(*) FROM taxon WHERE <include refid="taxonWhere"/>
+    </select>
+
+    <!-- 分类树一次取全表，Service 在内存里组装父子关系。 -->
+    <select id="findAllTaxa" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Taxon">
+        SELECT * FROM taxon WHERE deleted_at IS NULL ORDER BY sort_no ASC,id ASC
+    </select>
+
+    <!-- 递归 CTE：从当前分类向上找祖先，根节点排在最前。 -->
+    <select id="findTaxonAncestors" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Taxon">
+        WITH RECURSIVE path AS (
+            SELECT id,parent_id,name_zh,scientific_name,rank_code,source,sort_no,
+                   created_at,updated_at,deleted_at,0 AS depth
+            FROM taxon WHERE id=#{id} AND deleted_at IS NULL
+            UNION ALL
+            SELECT t.id,t.parent_id,t.name_zh,t.scientific_name,t.rank_code,t.source,t.sort_no,
+                   t.created_at,t.updated_at,t.deleted_at,p.depth+1
+            FROM taxon t JOIN path p ON t.id=p.parent_id
+            WHERE t.deleted_at IS NULL
+        )
+        SELECT id,parent_id,name_zh,scientific_name,rank_code,source,sort_no,
+               created_at,updated_at,deleted_at
+        FROM path ORDER BY depth DESC
+    </select>
+
+    <select id="countChildTaxa" resultType="long">
+        SELECT COUNT(*) FROM taxon WHERE parent_id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="countSpeciesInTaxon" resultType="long">
+        SELECT COUNT(*) FROM species WHERE taxon_id=#{id} AND deleted_at IS NULL
+    </select>
+    <insert id="insertTaxon" useGeneratedKeys="true" keyProperty="taxon.id">
+        INSERT INTO taxon(parent_id,name_zh,scientific_name,rank_code,source,sort_no)
+        VALUES(#{taxon.parentId},#{taxon.nameZh},#{taxon.scientificName},
+               #{taxon.rankCode},#{taxon.source},#{taxon.sortNo})
+    </insert>
+
+    <update id="updateTaxon">
+        UPDATE taxon SET parent_id=#{taxon.parentId},name_zh=#{taxon.nameZh},
+            scientific_name=#{taxon.scientificName},rank_code=#{taxon.rankCode},
+            source=#{taxon.source},sort_no=#{taxon.sortNo}
+        WHERE id=#{taxon.id}
+    </update>
+
+    <update id="softDeleteTaxon">
+        UPDATE taxon SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <!-- ==================== 物种 ==================== -->
+
+    <select id="findSpeciesById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="lockSpecies" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="findSpeciesList" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species WHERE <include refid="speciesWhere"/>
+        ORDER BY name_zh ASC,id ASC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countSpeciesList" resultType="long">
+        SELECT COUNT(*) FROM species WHERE <include refid="speciesWhere"/>
+    </select>
+
+    <select id="findSpeciesOptions" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species WHERE deleted_at IS NULL AND review_status='APPROVED'
+        ORDER BY name_zh LIMIT 500
+    </select>
+
+    <select id="findApprovedSpeciesByScientificName"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species
+        WHERE deleted_at IS NULL AND review_status='APPROVED'
+          AND scientific_name=#{scientificName}
+        LIMIT 1
+    </select>
+
+    <select id="findApprovedSpeciesByNameZh"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Species">
+        SELECT * FROM species
+        WHERE deleted_at IS NULL AND review_status='APPROVED'
+          AND name_zh=#{nameZh}
+        ORDER BY id LIMIT 10
+    </select>
+
+    <select id="countSpeciesByName" resultType="long">
+        SELECT COUNT(*) FROM species WHERE scientific_name=#{name} AND (#{excludeId}=0 OR id&lt;&gt;#{excludeId})
+    </select>
+
+    <select id="countSpeciesByTaxon" resultType="long">
+        SELECT COUNT(*) FROM species WHERE taxon_id=#{taxonId} AND (#{excludeId}=0 OR id&lt;&gt;#{excludeId})
+    </select>
+
+    <insert id="insertSpecies" useGeneratedKeys="true" keyProperty="species.id">
+        INSERT INTO species(taxon_id,name_zh,scientific_name,category,habitat,morphology,
+            introduction,source,protection_level,review_status,maintainer_id)
+        VALUES(#{species.taxonId},#{species.nameZh},#{species.scientificName},#{species.category},
+            #{species.habitat},#{species.morphology},#{species.introduction},#{species.source},
+            #{species.protectionLevel},#{species.reviewStatus},#{species.maintainerId})
+    </insert>
+
+    <update id="updateSpecies">
+        UPDATE species SET taxon_id=#{species.taxonId},name_zh=#{species.nameZh},
+            scientific_name=#{species.scientificName},category=#{species.category},
+            habitat=#{species.habitat},morphology=#{species.morphology},
+            introduction=#{species.introduction},source=#{species.source},
+            protection_level=#{species.protectionLevel},review_status=#{species.reviewStatus}
+        WHERE id=#{species.id}
+    </update>
+
+    <update id="updateSpeciesReview">
+        UPDATE species SET review_status=#{reviewStatus} WHERE id=#{id}
+    </update>
+
+    <update id="softDeleteSpecies">
+        UPDATE species SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <select id="findSampleCounts" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.SpeciesSampleCount">
+        SELECT species_id,name_zh,category,image_count,audio_count,sample_count
+        FROM v_species_sample_counts WHERE species_id=#{speciesId}
+    </select>
+
+    <!-- ==================== 科普文章 ==================== -->
+
+    <select id="findArticleById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Article">
+        SELECT * FROM article WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="lockArticle" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Article">
+        SELECT * FROM article WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="findArticleList" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Article">
+        SELECT * FROM article WHERE <include refid="articleWhere"/>
+        ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countArticleList" resultType="long">
+        SELECT COUNT(*) FROM article WHERE <include refid="articleWhere"/>
+    </select>
+
+    <insert id="insertArticle" useGeneratedKeys="true" keyProperty="article.id">
+        INSERT INTO article(author_id,title,body,source,status)
+        VALUES(#{article.authorId},#{article.title},#{article.body},#{article.source},#{article.status})
+    </insert>
+
+    <update id="updateArticle">
+        UPDATE article SET title=#{article.title},body=#{article.body},
+            source=#{article.source},status=#{article.status}
+        WHERE id=#{article.id}
+    </update>
+
+    <update id="updateArticleStatus">
+        UPDATE article SET status=#{status} WHERE id=#{id}
+    </update>
+
+    <update id="softDeleteArticle">
+        UPDATE article SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <!-- ==================== 知识节点 ==================== -->
+
+    <select id="findEntityById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- 自动映射节点查询包含逻辑删除行，用于恢复原来的节点。 -->
+    <select id="findEntityBySpecies" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE species_id=#{speciesId}
+    </select>
+
+    <select id="findEntityByArticle" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE article_id=#{articleId}
+    </select>
+
+    <select id="findEntityByObservation" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE observation_id=#{observationId} AND deleted_at IS NULL
+    </select>
+
+    <select id="countObservationById" resultType="long">
+        SELECT COUNT(*) FROM observation WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="findEntityList" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE <include refid="entityWhere"/>
+        ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countEntityList" resultType="long">
+        SELECT COUNT(*) FROM knowledge_entity WHERE <include refid="entityWhere"/>
+    </select>
+
+    <select id="findEntitiesByIds" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT * FROM knowledge_entity WHERE deleted_at IS NULL AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 问答模板匹配：只搜索公开物种节点和已发布文章节点。
+         双向匹配：问题包含节点名时优先命中；节点名/简介包含问题作为补充。
+         问题里出现“大熊猫吃什么”也能引用“大熊猫”，而不是要求整句完全同名。 -->
+    <select id="matchEntities" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeEntity">
+        SELECT e.* FROM knowledge_entity e
+        LEFT JOIN species s ON s.id=e.species_id
+        LEFT JOIN article a ON a.id=e.article_id
+        WHERE e.deleted_at IS NULL
+          AND (e.species_id IS NULL OR (s.deleted_at IS NULL AND s.review_status='APPROVED'))
+          AND (e.article_id IS NULL OR (a.deleted_at IS NULL AND a.status='PUBLISHED'))
+          AND (
+              e.name LIKE CONCAT('%',#{keyword},'%')
+              OR e.description LIKE CONCAT('%',#{keyword},'%')
+              OR (CHAR_LENGTH(e.name)>=2 AND #{keyword} LIKE CONCAT('%',e.name,'%'))
+          )
+        ORDER BY
+          CASE
+              WHEN e.name=#{keyword} THEN 0
+              WHEN CHAR_LENGTH(e.name)>=2 AND #{keyword} LIKE CONCAT('%',e.name,'%') THEN 1
+              WHEN e.name LIKE CONCAT('%',#{keyword},'%') THEN 2
+              ELSE 3
+          END,
+          CHAR_LENGTH(e.name) DESC,
+          e.id
+        LIMIT 5
+    </select>
+
+    <select id="countEntityVisible" resultType="long">
+        SELECT COUNT(*) FROM knowledge_entity e
+        LEFT JOIN species s ON s.id=e.species_id
+        LEFT JOIN article a ON a.id=e.article_id
+        WHERE e.id=#{id} AND e.deleted_at IS NULL
+          AND (e.species_id IS NULL OR (s.deleted_at IS NULL
+               AND (s.review_status='APPROVED' OR #{reviewer}=TRUE OR s.maintainer_id=#{actor})))
+          AND (e.article_id IS NULL OR (a.deleted_at IS NULL
+               AND (a.status='PUBLISHED' OR #{reviewer}=TRUE)))
+    </select>
+
+    <insert id="insertEntity" useGeneratedKeys="true" keyProperty="entity.id">
+        INSERT INTO knowledge_entity(entity_type,name,description,source,species_id,observation_id,article_id)
+        VALUES(#{entity.entityType},#{entity.name},#{entity.description},#{entity.source},
+            #{entity.speciesId},#{entity.observationId},#{entity.articleId})
+    </insert>
+
+    <update id="updateEntity">
+        UPDATE knowledge_entity SET name=#{entity.name},description=#{entity.description},
+            source=#{entity.source}
+        WHERE id=#{entity.id}
+    </update>
+
+    <!-- 恢复逻辑删除：显式把 deleted_at 置回 NULL。 -->
+    <update id="restoreEntity">
+        UPDATE knowledge_entity SET name=#{entity.name},description=#{entity.description},
+            source=#{entity.source},deleted_at=NULL
+        WHERE id=#{entity.id}
+    </update>
+
+    <update id="softDeleteEntity">
+        UPDATE knowledge_entity SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <select id="countRelationsForEntity" resultType="long">
+        SELECT COUNT(*) FROM knowledge_relation
+        WHERE (subject_id=#{id} OR object_id=#{id}) AND deleted_at IS NULL
+    </select>
+
+    <!-- ==================== 知识关系 ==================== -->
+
+    <select id="findRelationById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeRelation">
+        SELECT * FROM knowledge_relation WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="lockRelation" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeRelation">
+        SELECT * FROM knowledge_relation WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="findRelationList" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeRelation">
+        SELECT * FROM knowledge_relation WHERE <include refid="relationWhere"/>
+        ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countRelationList" resultType="long">
+        SELECT COUNT(*) FROM knowledge_relation WHERE <include refid="relationWhere"/>
+    </select>
+
+    <select id="findRelationsForEntity" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.KnowledgeRelation">
+        SELECT * FROM knowledge_relation
+        WHERE (subject_id=#{id} OR object_id=#{id}) AND deleted_at IS NULL
+        ORDER BY id
+    </select>
+
+    <select id="countRelationExists" resultType="long">
+        SELECT COUNT(*) FROM knowledge_relation
+        WHERE subject_id=#{subjectId} AND predicate=#{predicate} AND object_id=#{objectId}
+          AND (#{excludeId}=0 OR id&lt;&gt;#{excludeId})
+    </select>
+
+    <insert id="insertRelation" useGeneratedKeys="true" keyProperty="relation.id">
+        INSERT INTO knowledge_relation(subject_id,predicate,object_id,source,review_status)
+        VALUES(#{relation.subjectId},#{relation.predicate},#{relation.objectId},
+            #{relation.source},#{relation.reviewStatus})
+    </insert>
+
+    <update id="updateRelation">
+        UPDATE knowledge_relation SET subject_id=#{relation.subjectId},
+            predicate=#{relation.predicate},object_id=#{relation.objectId},
+            source=#{relation.source},review_status=#{relation.reviewStatus}
+        WHERE id=#{relation.id}
+    </update>
+
+    <update id="updateRelationReview">
+        UPDATE knowledge_relation SET review_status=#{reviewStatus} WHERE id=#{id}
+    </update>
+
+    <update id="softDeleteRelation">
+        UPDATE knowledge_relation SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <!-- ==================== 收藏 ==================== -->
+
+    <select id="findFavorite" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.Favorite">
+        SELECT * FROM favorite WHERE user_id=#{userId} AND species_id=#{speciesId}
+    </select>
+
+    <insert id="activateFavorite">
+        INSERT INTO favorite(user_id,species_id,is_active) VALUES(#{userId},#{speciesId},1)
+        ON DUPLICATE KEY UPDATE is_active=1
+    </insert>
+
+    <update id="deactivateFavorite">
+        UPDATE favorite SET is_active=0 WHERE user_id=#{userId} AND species_id=#{speciesId}
+    </update>
+
+    <select id="findFavoriteList" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.FavoriteRow">
+        SELECT f.id,f.user_id,f.species_id,f.is_active,
+               s.name_zh,s.scientific_name,s.category,s.review_status
+        FROM favorite f JOIN species s ON s.id=f.species_id
+        WHERE f.user_id=#{userId} AND f.is_active=1
+          AND s.deleted_at IS NULL AND s.review_status='APPROVED'
+        ORDER BY f.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countFavorites" resultType="long">
+        SELECT COUNT(*) FROM favorite f JOIN species s ON s.id=f.species_id
+        WHERE f.user_id=#{userId} AND f.is_active=1
+          AND s.deleted_at IS NULL AND s.review_status='APPROVED'
+    </select>
+
+    <!-- ==================== 知道问答 ==================== -->
+
+    <select id="findChatSessionById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ChatSession">
+        SELECT * FROM chat_session WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="findChatSessions" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ChatSession">
+        SELECT * FROM chat_session WHERE user_id=#{userId} AND deleted_at IS NULL
+        ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countChatSessions" resultType="long">
+        SELECT COUNT(*) FROM chat_session WHERE user_id=#{userId} AND deleted_at IS NULL
+    </select>
+
+    <insert id="insertChatSession" useGeneratedKeys="true" keyProperty="session.id">
+        INSERT INTO chat_session(user_id,title) VALUES(#{session.userId},#{session.title})
+    </insert>
+
+    <update id="updateChatSessionTitle">
+        UPDATE chat_session SET title=#{title} WHERE id=#{id}
+    </update>
+
+    <update id="softDeleteChatSession">
+        UPDATE chat_session SET deleted_at=#{deletedAt} WHERE id=#{id}
+    </update>
+
+    <select id="countChatMessages" resultType="long">
+        SELECT COUNT(*) FROM chat_message WHERE session_id=#{sessionId}
+    </select>
+
+    <select id="findChatMessageById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ChatMessage">
+        SELECT * FROM chat_message WHERE id=#{id}
+    </select>
+
+    <select id="findPreviousUserMessage" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ChatMessage">
+        SELECT * FROM chat_message
+        WHERE session_id=#{sessionId} AND message_type='USER' AND id&lt;#{beforeId}
+        ORDER BY id DESC LIMIT 1
+    </select>
+
+    <select id="findChatMessages" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ChatMessage">
+        SELECT * FROM chat_message WHERE session_id=#{sessionId} ORDER BY id
+    </select>
+
+    <insert id="insertChatMessage" useGeneratedKeys="true" keyProperty="message.id">
+        INSERT INTO chat_message(session_id,message_type,content,answer_mode)
+        VALUES(#{message.sessionId},#{message.messageType},#{message.content},#{message.answerMode})
+    </insert>
+
+    <select id="findReferencesByMessages" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.AnswerReference">
+        SELECT * FROM answer_reference WHERE message_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <insert id="insertReference" useGeneratedKeys="true" keyProperty="reference.id">
+        INSERT INTO answer_reference(message_id,entity_id,note)
+        VALUES(#{reference.messageId},#{reference.entityId},#{reference.note})
+    </insert>
+
+    <!-- ==================== 业务历史 ==================== -->
+
+    <insert id="insertHistory" useGeneratedKeys="true" keyProperty="history.id">
+        INSERT INTO business_history(target_type,target_id,actor_id,actor_role,from_state,
+            to_state,reason,before_snapshot,after_snapshot)
+        VALUES(#{history.type},#{history.targetId},#{history.actor},#{history.role},
+            #{history.before},#{history.after},#{history.reason},#{history.oldJson},#{history.newJson})
+    </insert>
+
+</mapper>

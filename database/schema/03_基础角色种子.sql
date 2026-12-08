@@ -1,4 +1,6 @@
 -- 初始化固定登录角色；不创建游客账号，不内置任何用户/密码。
+-- 知识模块主要使用：REGISTERED_USER（浏览/收藏/提问）、
+-- EXPERT（审核物种、文章、知识关系）、SYSTEM_ADMIN（维护分类树和节点）。
 INSERT INTO sys_role (role_code, role_name) VALUES
  ('REGISTERED_USER','注册用户'),
  ('EXPERT','专家'),

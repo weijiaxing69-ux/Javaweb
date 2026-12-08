@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { dateText } from './utils.js'
 
+// 知道问答会话列表：每个会话是一段独立对话，进入后可查看消息和引用。
 const router = useRouter()
 const rows = ref([])
 const total = ref(0)
@@ -30,6 +31,7 @@ async function load() {
   }
 }
 
+// 新建成功后直接进入对话页，减少一次点击。
 async function create() {
   saving.value = true
   error.value = ''
@@ -44,6 +46,7 @@ async function create() {
   }
 }
 
+// 删除会话是逻辑删除，历史消息仍保留在数据库中供审计。
 async function remove(row) {
   if (!confirm(`确认删除会话“${row.title}”？消息记录会保留历史。`)) return
   saving.value = true

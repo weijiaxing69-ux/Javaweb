@@ -1,20 +1,21 @@
-# Copy to application-local.yml (Git-ignored), activate profile local.
+# 本地开发配置模板。
+# 复制为 application-local.yml（已被 .gitignore 忽略），再用 local profile 启动：
+#   mvn spring-boot:run -Dspring-boot.run.profiles=local
+# 不要提交真实数据库密码。
 spring:
   datasource:
+    # 连接本机 MySQL 的 senzhi 库；时区和字符集显式指定，避免中文乱码。
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/senzhi?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8}
     username: ${DB_USERNAME:senzhi_app}
-    password: ${DB_PASSWORD:123456}
+    # 仓库不提供默认密码；复制本文件后设置 DB_PASSWORD 环境变量，或在被忽略的 application-local.yml 中填写。
+    password: ${DB_PASSWORD}
   sql:
     init:
+      # 数据库由 database/ 目录下的脚本手动初始化，Spring 不自动执行。
       mode: never
 senzhi:
-  fieldwork:
+  # 打开平台登录/审计和知识模块；其他成员模块不在此配置。
+  platform:
     enabled: true
   knowledge:
     enabled: true
-  integration:
-    image:
-      api-key: ${IMAGE_API_KEY:}
-      secret-key: ${IMAGE_SECRET_KEY:}
-    audio:
-      base-url: ${AUDIO_API_URL:}

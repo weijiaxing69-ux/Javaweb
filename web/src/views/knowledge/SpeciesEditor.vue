@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { flattenTaxa } from './utils.js'
 
+// 物种新建/编辑共用一个组件：路由里有 id 就是编辑，没有就是新建。
 const route = useRoute()
 const router = useRouter()
 const canReview = inject('knowledgeCanReview')
@@ -25,6 +26,7 @@ const form = reactive({
   reviewStatus: 'PENDING'
 })
 
+// 先加载分类下拉，再在编辑模式下把已有档案回填到表单。
 async function load() {
   loading.value = true
   error.value = ''
@@ -38,6 +40,7 @@ async function load() {
       }
       form.protectionLevel = item.protectionLevel || ''
     } else if (taxonOptions.value.length === 1) {
+      // 只有一个种级分类时自动选中，减少一次操作。
       form.taxonId = taxonOptions.value[0].id
     }
   } catch (ex) {
@@ -47,6 +50,7 @@ async function load() {
   }
 }
 
+// 只有专家/管理员提交的 reviewStatus 才会生效；普通维护者的修改由后端自动转回待审核。
 async function save() {
   saving.value = true
   error.value = ''
@@ -67,6 +71,7 @@ async function save() {
     const result = isEdit.value
       ? await write(`/species/${route.params.id}`, 'PATCH', body)
       : await write('/species', 'POST', body)
+    // 保存成功后跳到详情页，让用户看到最终状态。
     router.push(`/knowledge/species/${result.id}`)
   } catch (ex) {
     error.value = ex.message

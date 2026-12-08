@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%-- CSRF 令牌校验失败时由 TeachingController.forbidden() 返回此页，HTTP 状态为 403。 --%>
 <!doctype html>
 <html lang="zh-CN">
 <head>

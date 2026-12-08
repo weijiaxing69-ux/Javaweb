@@ -3,6 +3,7 @@ import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { knowledge } from '../../api/knowledge/index.js'
 import { articleStatusLabels, dateText } from './utils.js'
 
+// 科普文章列表：普通用户默认只看已发布文章；作者勾选“只看我的”后可查看自己的全部状态。
 const session = inject('knowledgeSession')
 const rows = ref([])
 const total = ref(0)
@@ -10,6 +11,7 @@ const loading = ref(true)
 const error = ref('')
 const filters = reactive({ keyword: '', mine: false, status: 'PUBLISHED', page: 1, pageSize: 20 })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.pageSize)))
+// 只有作者本人或管理员可以按状态筛选；普通浏览者看不到草稿/待审文章。
 const canFilterStatus = computed(() => filters.mine || session.value?.admin)
 
 async function load() {
@@ -36,11 +38,13 @@ function search() {
   load()
 }
 
+// 切换“只看我的”时同步状态筛选：自己的文章显示全部状态，公开列表只看已发布。
 function toggleMine() {
   filters.status = filters.mine ? '' : 'PUBLISHED'
   search()
 }
 
+// 作者本人或管理员可以编辑；其他用户只能阅读。
 function canEdit(row) {
   return Boolean(session.value && (session.value.admin || row.authorId === session.value.id))
 }

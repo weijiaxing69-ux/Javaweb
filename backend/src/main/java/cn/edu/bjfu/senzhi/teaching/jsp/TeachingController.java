@@ -16,7 +16,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-/** JSP 动态列表与编辑示例：request、session、application 三种作用域。 */
+/**
+ * JSP 动态列表与编辑示例，访问 /teaching/jsp。
+ *
+ * <p>演示三件事：
+ * 1. 用 Model 把 JavaBean 列表传到 JSP，由 JSTL 循环渲染（request 作用域）；
+ * 2. 用 HttpSession 保存表单令牌，防止跨站请求伪造（session 作用域）；
+ * 3. 用 ServletContext 保存共享备注（application 作用域）。</p>
+ *
+ * <p>新增/修改/删除成功后使用 redirect，而不是直接返回 JSP，
+ * 这样浏览器刷新不会重复提交表单（POST-Redirect-GET 模式）。</p>
+ */
 @Controller
 public class TeachingController {
     private static final String TOKEN_ATTR = "teachingFormToken";
@@ -39,6 +49,10 @@ public class TeachingController {
         return "teaching/index";
     }
 
+    /**
+     * 新建备注。先校验表单令牌，再校验字段；校验失败时重新渲染列表并回填输入，
+     * 不会把用户刚填的内容清空。
+     */
     @TeachingAudited("JSP 新建备注")
     @PostMapping("/teaching/jsp/notes")
     public String create(@RequestParam(defaultValue = "") String title,
@@ -70,6 +84,7 @@ public class TeachingController {
         return "redirect:/teaching/jsp?result=created";
     }
 
+    /** 打开编辑页；记录不存在时回到列表并提示“已被删除”。 */
     @TeachingAudited("JSP 编辑页面")
     @GetMapping("/teaching/jsp/notes/{id}/edit")
     public String edit(@PathVariable long id, Model model, HttpSession session, HttpServletRequest request) {
@@ -82,6 +97,7 @@ public class TeachingController {
                 .orElse("redirect:/teaching/jsp?result=missing");
     }
 
+    /** 更新备注；校验失败时回填表单并保留当前令牌。 */
     @TeachingAudited("JSP 更新备注")
     @PostMapping("/teaching/jsp/notes/{id}")
     public String update(@PathVariable long id,
@@ -109,6 +125,7 @@ public class TeachingController {
                 .orElse("redirect:/teaching/jsp?result=missing");
     }
 
+    /** 删除备注；删除操作也必须是 POST，并校验令牌，避免被链接预取误删。 */
     @TeachingAudited("JSP 删除备注")
     @PostMapping("/teaching/jsp/notes/{id}/delete")
     public String delete(@PathVariable long id, @RequestParam(defaultValue = "") String formToken,
@@ -121,17 +138,20 @@ public class TeachingController {
         return removed ? "redirect:/teaching/jsp?result=deleted" : "redirect:/teaching/jsp?result=missing";
     }
 
+    /** 把列表和表单令牌放进 Model，供 JSP 渲染。 */
     private void renderList(Model model, HttpSession session, HttpServletRequest request) {
         model.addAttribute("notes", store.list(request.getServletContext()));
         model.addAttribute("formToken", formToken(session));
     }
 
+    /** 令牌错误统一返回 403 和错误页，而不是普通列表页。 */
     private String forbidden(HttpServletResponse response, Model model) {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         model.addAttribute("message", "表单令牌无效，请刷新页面后重试");
         return "teaching/error";
     }
 
+    /** 字段长度校验；返回空列表表示通过。 */
     private List<String> validate(String title, String content, String author) {
         List<String> errors = new ArrayList<>();
         if (title == null || title.isBlank() || title.trim().length() > MAX_TITLE) {
@@ -146,6 +166,7 @@ public class TeachingController {
         return errors;
     }
 
+    /** 获取或生成当前 Session 的 CSRF 令牌，JSP 表单会带在隐藏域里。 */
     private String formToken(HttpSession session) {
         Object existing = session.getAttribute(TOKEN_ATTR);
         if (existing instanceof String token && !token.isBlank()) {
@@ -156,6 +177,10 @@ public class TeachingController {
         return token;
     }
 
+    /**
+     * 校验表单令牌。使用 MessageDigest.isEqual 做常量时间比较，
+     * 避免通过响应时间差异猜测令牌内容。
+     */
     private boolean validToken(HttpSession session, String token) {
         Object expected = session.getAttribute(TOKEN_ATTR);
         return expected instanceof String value && token != null && !token.isBlank()

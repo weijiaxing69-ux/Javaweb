@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { articleStatusLabels } from './utils.js'
 
+// 科普文章新建/编辑共用组件。保存后由后端决定状态：
+// 新文章是草稿；已发布文章被修改会重新进入待审核。
 const route = useRoute()
 const router = useRouter()
 const session = inject('knowledgeSession')
@@ -19,6 +21,7 @@ async function load() {
   try {
     if (isEdit.value) {
       const item = await knowledge(`/articles/${route.params.id}`)
+      // 后端返回 canEdit，前端不自行推断作者/管理员权限。
       if (!item.canEdit) throw new Error('无权编辑该文章')
       Object.assign(form, {
         title: item.title,
@@ -39,6 +42,7 @@ async function save() {
   error.value = ''
   try {
     const body = { title: form.title, body: form.body, source: form.source }
+    // 只有管理员能直接指定文章状态；普通作者提交后走审核流程。
     if (session.value?.admin) body.status = form.status
     const result = isEdit.value
       ? await write(`/articles/${route.params.id}`, 'PATCH', body)

@@ -1,6 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%--
+  编辑页：通过 note.id 提交 POST 到 /teaching/jsp/notes/{id}。
+  formTitle/formContent/formAuthor 是校验失败后的回填值；
+  用 ne null 判断，而不是 empty，这样用户主动清空字段时仍保持为空。
+--%>
 <!doctype html>
 <html lang="zh-CN">
 <head>

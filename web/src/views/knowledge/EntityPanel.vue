@@ -3,6 +3,8 @@ import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { articleStatusLabels, entityTypeLabels } from './utils.js'
 
+// 知识节点维护页（专家/管理员可见）：管理生境、食物等独立节点。
+// 物种/文章节点由档案自动生成，页面上只显示“由档案维护”，不允许在这里改。
 const canReview = inject('knowledgeCanReview')
 const rows = ref([])
 const total = ref(0)
@@ -41,6 +43,7 @@ function startCreate() {
   notice.value = ''
 }
 
+// 编辑时不允许改 entityType：节点类型决定它关联什么，创建后应保持稳定。
 function startEdit(row) {
   editingId.value = row.id
   Object.assign(form, {
@@ -66,6 +69,7 @@ async function save() {
       await write(`/entities/${editingId.value}`, 'PATCH', body)
       notice.value = '知识节点已更新'
     } else {
+      // 新建时才提交 entityType；后端会校验类型与关联字段是否匹配。
       await write('/entities', 'POST', { ...body, entityType: form.entityType })
       notice.value = '知识节点已创建'
     }
@@ -78,6 +82,7 @@ async function save() {
   }
 }
 
+// 被关系引用的节点不能删除，后端会返回 409，错误信息显示在页面上。
 async function remove(row) {
   if (!confirm(`确认删除知识节点“${row.name}”？存在关系时会被拒绝。`)) return
   saving.value = true

@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge } from '../../api/knowledge/index.js'
 import { categoryLabels, flattenTaxa, reviewLabels } from './utils.js'
 
+// 物种图鉴列表页：关键词、类别、分类、审核状态四个筛选条件 + 分页。
+// 默认只看已审核物种；专家可以切换审核状态查看待审/退回内容。
 const route = useRoute()
 const router = useRouter()
 const session = inject('knowledgeSession')
@@ -26,15 +28,18 @@ const filters = reactive({
 const canCreate = computed(() => canReview.value)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.pageSize)))
 
+// 分类下拉只保留“种”级节点，因为物种必须挂载在种级分类下。
 async function loadTaxa() {
   try {
     const tree = await knowledge('/taxa/tree')
     taxonOptions.value = flattenTaxa(tree).filter(item => item.rankCode === 'SPECIES')
   } catch {
+    // 分类加载失败不阻断列表，只是下拉框为空。
     taxonOptions.value = []
   }
 }
 
+// 把非空筛选条件拼到查询字符串，空值不传，交给后端使用默认值。
 async function load() {
   loading.value = true
   error.value = ''
@@ -46,6 +51,7 @@ async function load() {
     const result = await knowledge(`/species?${params}`)
     rows.value = result.items
     total.value = result.total
+    // 后端会修正超出范围的页码，这里同步回前端。
     filters.page = result.page
   } catch (ex) {
     error.value = ex.message
@@ -59,6 +65,7 @@ function search() {
   load()
 }
 
+// 分类筛选写进 URL，刷新或分享链接时还能保留条件。
 function changeTaxon() {
   filters.page = 1
   router.replace({ path: '/knowledge/species', query: filters.taxonId ? { taxonId: filters.taxonId } : {} })
@@ -70,6 +77,7 @@ function page(delta) {
   load()
 }
 
+// 专家/管理员可以编辑全部物种；普通维护者只能编辑自己维护的档案。
 function canEdit(row) {
   return canReview.value || (session.value && row.maintainerId === session.value.id)
 }
@@ -79,6 +87,7 @@ onMounted(() => {
   load()
 })
 
+// 从分类树下方的“查看该分类下物种”跳转过来时，同步 URL 中的 taxonId。
 watch(() => route.query.taxonId, value => {
   if (String(value || '') !== filters.taxonId) {
     filters.taxonId = String(value || '')
@@ -123,7 +132,8 @@ watch(() => route.query.taxonId, value => {
     <p v-if="loading" role="status">正在读取物种档案…</p>
     <template v-else>
       <div v-if="!rows.length" class="empty">暂无符合条件的物种档案</div>
-      <div v-else class="species-grid">
+      <p v-else class="hint">图片来自 Wikimedia Commons / iNaturalist；作者与许可见项目内 species-images/sources.json。</p>
+      <div v-if="rows.length" class="species-grid">
         <article v-for="row in rows" :key="row.id" class="species-card">
           <img v-if="row.imageUrl" class="species-photo" :src="row.imageUrl" :alt="`${row.nameZh}（${row.scientificName}）`" />
           <div class="card-top">

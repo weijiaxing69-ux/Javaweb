@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  专家问题 Mapper XML。
+  查询全部返回实体或强类型投影；问题列表额外连接 sys_user / expert_profile
+  取出提问人和受理专家显示名。
+-->
+<mapper namespace="cn.edu.bjfu.senzhi.modules.knowledge.mapper.ExpertQuestionMapper">
+
+    <sql id="questionColumns">
+        q.id,q.asker_id,q.title,q.background,q.assigned_expert_id,q.status,q.is_public,
+        q.source_identify_id,q.source_observation_id,q.source_message_id,
+        q.deleted_at,q.created_at,q.updated_at
+    </sql>
+
+    <sql id="questionSummaryColumns">
+        q.id,q.asker_id,q.title,q.assigned_expert_id,q.status,q.is_public,q.source_message_id,
+        q.deleted_at,q.created_at,q.updated_at
+    </sql>
+
+    <sql id="questionJoins">
+        FROM expert_question q
+        JOIN sys_user asker ON asker.id=q.asker_id
+        LEFT JOIN expert_profile ep ON ep.id=q.assigned_expert_id
+        LEFT JOIN sys_user expert_user ON expert_user.id=ep.user_id
+    </sql>
+
+    <select id="findQuestionById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertQuestion">
+        SELECT * FROM expert_question WHERE id=#{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="lockQuestionById" resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertQuestion">
+        SELECT * FROM expert_question WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE
+    </select>
+
+    <select id="findQuestionBySourceMessage"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertQuestion">
+        SELECT * FROM expert_question
+        WHERE source_message_id=#{messageId} AND deleted_at IS NULL
+        ORDER BY id LIMIT 1
+    </select>
+
+    <select id="findQuestionRowById"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertQuestionRow">
+        SELECT <include refid="questionColumns"/>,
+               asker.display_name AS asker_name,
+               expert_user.display_name AS assigned_expert_name
+        <include refid="questionJoins"/>
+        WHERE q.id=#{id} AND q.deleted_at IS NULL
+    </select>
+
+    <select id="findQuestions"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertQuestionRow">
+        SELECT <include refid="questionSummaryColumns"/>,
+               asker.display_name AS asker_name,
+               expert_user.display_name AS assigned_expert_name
+        <include refid="questionJoins"/>
+        WHERE q.deleted_at IS NULL
+        <if test="status != null and status != ''">
+            AND q.status=#{status}
+        </if>
+        ORDER BY q.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countQuestions" resultType="long">
+        SELECT COUNT(*) FROM expert_question q
+        WHERE q.deleted_at IS NULL
+        <if test="status != null and status != ''">
+            AND q.status=#{status}
+        </if>
+    </select>
+
+    <select id="findExpertProfileId" resultType="java.lang.Long">
+        SELECT id FROM expert_profile
+        WHERE user_id=#{userId} AND status='ACTIVE' AND deleted_at IS NULL
+        ORDER BY id LIMIT 1
+    </select>
+
+    <insert id="insertQuestion" useGeneratedKeys="true" keyProperty="question.id">
+        INSERT INTO expert_question(asker_id,title,background,status,is_public,source_message_id)
+        VALUES(#{question.askerId},#{question.title},#{question.background},#{question.status},
+               #{question.isPublic},#{question.sourceMessageId})
+    </insert>
+
+    <update id="assignQuestion">
+        UPDATE expert_question
+        SET assigned_expert_id=#{expertId,jdbcType=BIGINT},status=#{status}
+        WHERE id=#{id} AND deleted_at IS NULL
+          AND (assigned_expert_id IS NULL OR assigned_expert_id=#{expertId,jdbcType=BIGINT})
+    </update>
+
+    <update id="updateQuestionStatus">
+        UPDATE expert_question SET status=#{status} WHERE id=#{id} AND deleted_at IS NULL
+    </update>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="message.id">
+        INSERT INTO expert_message(question_id,author_id,message_type,content)
+        VALUES(#{message.questionId},#{message.authorId},#{message.messageType},#{message.content})
+    </insert>
+
+    <select id="findMessages"
+            resultType="cn.edu.bjfu.senzhi.modules.knowledge.entity.ExpertMessageRow">
+        SELECT m.*,u.display_name AS author_name
+        FROM expert_message m JOIN sys_user u ON u.id=m.author_id
+        WHERE m.question_id=#{questionId}
+        ORDER BY m.id
+    </select>
+</mapper>

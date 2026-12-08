@@ -164,6 +164,12 @@ CREATE TABLE `business_history` (
   KEY `ix_1` (`target_type`, `target_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='业务变更历史';
 
+-- ============================================================
+-- 知识模块（成员2）：分类树 -> 物种 -> 科普 -> 知识图谱 -> 问答
+-- ============================================================
+
+-- 分类树：parent_id 自关联，rank_code 限定界门纲目科属种。
+-- 删除采用 deleted_at 逻辑删除，接口层仍需先检查是否有子分类或物种。
 CREATE TABLE `taxon` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `parent_id` BIGINT UNSIGNED NULL COMMENT '父分类，根节点为空',
@@ -181,6 +187,8 @@ CREATE TABLE `taxon` (
   CONSTRAINT `ck_taxon_1` CHECK (rank_code IN ('KINGDOM','PHYLUM','CLASS','ORDER','FAMILY','GENUS','SPECIES','OTHER'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分类节点';
 
+-- 物种档案：taxon_id 必须指向“种”级分类；review_status 控制是否公开。
+-- 学名唯一，避免同一物种重复建档；样本计数由只读视图汇总，不冗余存储。
 CREATE TABLE `species` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `taxon_id` BIGINT UNSIGNED NOT NULL COMMENT '种级分类节点',
@@ -205,6 +213,7 @@ CREATE TABLE `species` (
   CONSTRAINT `ck_species_2` CHECK (review_status IN ('PENDING','APPROVED','RETURNED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='物种';
 
+-- 科普文章：草稿 -> 待审核 -> 已发布 / 退回 / 下线，状态机由 Service 控制。
 CREATE TABLE `article` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `author_id` BIGINT UNSIGNED NOT NULL COMMENT '作者',
@@ -219,6 +228,9 @@ CREATE TABLE `article` (
   CONSTRAINT `ck_article_1` CHECK (status IN ('DRAFT','PENDING','PUBLISHED','RETURNED','OFFLINE'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='科普文章与指南';
 
+-- 知识节点：图谱中的“点”。
+-- CHECK 约束保证 SPECIES/OBSERVATION/ARTICLE 类型必须且只能绑定对应业务对象，
+-- HABITAT/FOOD/OTHER 则是人工维护的独立概念节点。
 CREATE TABLE `knowledge_entity` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `entity_type` VARCHAR(32) NOT NULL COMMENT '节点类型；取值 SPECIES,OBSERVATION,ARTICLE,HABITAT,FOOD,OTHER',
@@ -239,6 +251,8 @@ CREATE TABLE `knowledge_entity` (
   CONSTRAINT `ck_knowledge_entity_2` CHECK (entity_type IN ('SPECIES','OBSERVATION','ARTICLE','HABITAT','FOOD','OTHER'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识节点';
 
+-- 知识关系：图谱中的“边”，subject -> predicate -> object。
+-- 唯一键防止重复边；CHECK 禁止主体和客体相同；review_status 控制是否展示。
 CREATE TABLE `knowledge_relation` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `subject_id` BIGINT UNSIGNED NOT NULL COMMENT '主体节点',
@@ -255,6 +269,8 @@ CREATE TABLE `knowledge_relation` (
   CONSTRAINT `ck_knowledge_relation_2` CHECK (review_status IN ('PENDING','APPROVED','RETURNED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识关系';
 
+-- 收藏：(user_id, species_id) 唯一，取消收藏只把 is_active 置 0。
+-- 这样同一用户对同一物种只有一行记录，重复收藏可以幂等恢复。
 CREATE TABLE `favorite` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '用户',
@@ -266,6 +282,8 @@ CREATE TABLE `favorite` (
   UNIQUE KEY `uq_1` (`user_id`, `species_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='物种收藏';
 
+-- 知道问答：一个会话包含多条消息，助手消息通过 answer_reference 指向真实知识节点。
+-- 引用表保留 message_id 和 entity_id，前端可以据此展示“回答依据”。
 CREATE TABLE `chat_session` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '所属用户',
@@ -289,6 +307,7 @@ CREATE TABLE `chat_message` (
   CONSTRAINT `ck_chat_message_1` CHECK (message_type IN ('USER','ASSISTANT'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会话消息';
 
+-- 回答引用：唯一键防止同一条回答重复引用同一个节点。
 CREATE TABLE `answer_reference` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `message_id` BIGINT UNSIGNED NOT NULL COMMENT '回答消息',
@@ -541,6 +560,7 @@ CREATE TABLE `expert_question` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_expert_question_source_message` (`source_message_id`),
   KEY `ix_1` (`assigned_expert_id`, `status`),
   CONSTRAINT `ck_expert_question_1` CHECK ((source_identify_id IS NOT NULL) + (source_observation_id IS NOT NULL) + (source_message_id IS NOT NULL) <= 1),
   CONSTRAINT `ck_expert_question_2` CHECK (status IN ('UNASSIGNED','PENDING_ACCEPT','PROCESSING','WAITING_SUPPLEMENT','ANSWERED','CLOSED'))

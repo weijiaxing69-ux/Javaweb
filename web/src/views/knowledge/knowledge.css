@@ -1,3 +1,14 @@
+/*
+ * 知识模块样式。
+ * 按页面区域组织：
+ * 1. 外壳、导航、按钮、表单和状态标签；
+ * 2. 分类树与详情双栏；
+ * 3. 物种卡片、详情和图片；
+ * 4. 文章正文；
+ * 5. 知识关系图 SVG；
+ * 6. 知道问答气泡和引用；
+ * 7. 响应式布局：900px 以下收窄双栏，680px 以下改为单栏。
+ */
 .kn{min-width:0}
 .kn-heading{display:flex;justify-content:space-between;align-items:center;gap:20px}
 .kn .eyebrow{font-size:13px;letter-spacing:2px;color:#657b6d;margin:0}

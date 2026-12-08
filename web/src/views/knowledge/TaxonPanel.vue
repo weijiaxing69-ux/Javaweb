@@ -3,8 +3,10 @@ import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { dateText, flattenTaxa, rankLabels } from './utils.js'
 
+// 分类树页面：左侧展示树，右侧展示选中节点详情，管理员可以新建/编辑/删除。
 const canAdmin = inject('knowledgeCanAdmin')
 const tree = ref([])
+// 树在前端展平成一维数组，用 paddingLeft 表达层级，便于键盘和点击操作。
 const flat = computed(() => flattenTaxa(tree.value))
 const selectedId = ref('')
 const detail = ref(null)
@@ -25,6 +27,7 @@ const form = reactive({
 })
 
 const ranks = Object.entries(rankLabels)
+// 编辑节点时，父分类不能选择自己或自己的后代，否则会形成环。
 const parentChoices = computed(() => {
   const blocked = new Set()
   if (editingId.value) {
@@ -38,6 +41,7 @@ const parentChoices = computed(() => {
   return flat.value.filter(item => !blocked.has(item.id))
 })
 
+// 读取整棵树；keepSelection=false 用于删除后重置选中项。
 async function load(keepSelection = true) {
   loading.value = true
   error.value = ''
@@ -53,6 +57,7 @@ async function load(keepSelection = true) {
   }
 }
 
+// 清空表单并关闭编辑框；parentId 用于“在某节点下加下级”。
 function reset(parentId = '') {
   formOpen.value = false
   editingId.value = null
@@ -72,6 +77,7 @@ function startCreate(parentId = '') {
   formOpen.value = true
 }
 
+// 点击编辑时，把当前节点的值拷贝到表单（不直接绑定原对象，避免未保存就修改列表）。
 function startEdit() {
   if (!selected.value) return
   notice.value = ''
@@ -87,6 +93,7 @@ function startEdit() {
   formOpen.value = true
 }
 
+// 树节点只包含概要，选中后再请求详情补充 path、childCount 等字段。
 async function loadDetail(id) {
   if (!id) {
     detail.value = null
@@ -99,6 +106,7 @@ async function loadDetail(id) {
   }
 }
 
+// 新建用 POST /taxa，编辑用 PATCH /taxa/{id}；保存后重新加载树和详情。
 async function save() {
   saving.value = true
   error.value = ''
@@ -127,6 +135,7 @@ async function save() {
   }
 }
 
+// 删除前二次确认；后端会拒绝删除仍有下级分类或物种的节点。
 async function remove() {
   if (!selected.value) return
   if (!confirm(`确认删除分类“${selected.value.nameZh}”？存在下级分类或物种时会被拒绝。`)) return
@@ -145,6 +154,7 @@ async function remove() {
 }
 
 onMounted(load)
+// 选中项变化时加载详情；immediate 未开启，首次由 load 设置 selectedId 触发。
 watch(selectedId, id => loadDetail(id))
 </script>
 

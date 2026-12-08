@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { articleStatusLabels, dateText } from './utils.js'
 
+// 文章详情：阅读正文；作者可以编辑、提交审核、删除。
 const route = useRoute()
 const router = useRouter()
 const article = ref(null)
@@ -24,6 +25,7 @@ async function load() {
   }
 }
 
+// 提交审核是单独的 POST 接口，成功后会改变文章状态，因此重新赋值整个对象。
 async function submit() {
   if (!confirm('确认提交该文章进入审核？提交后审核完成前不能再修改。')) return
   saving.value = true
@@ -38,6 +40,7 @@ async function submit() {
   }
 }
 
+// 删除后返回列表；后端使用逻辑删除，历史记录仍保留。
 async function remove() {
   if (!confirm(`确认删除文章“${article.value.title}”？`)) return
   saving.value = true

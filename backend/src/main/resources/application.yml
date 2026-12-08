@@ -1,8 +1,12 @@
+# 公共配置：所有环境都会加载。
+# 数据库账号密码不写在这里，放在 Git 忽略的 application-local.yml 中。
 server:
+  # 默认只监听本机；需要手机局域网访问时用 SERVER_ADDRESS=0.0.0.0 覆盖。
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
   servlet:
     session:
+      # Session 30 分钟过期；Cookie 设置 HttpOnly 和 SameSite=Lax，降低 XSS/CSRF 风险。
       timeout: 30m
       cookie:
         http-only: true
@@ -11,22 +15,26 @@ spring:
   application:
     name: senzhi-backend
   profiles:
+    # 默认 scaffold 不连数据库；本地运行请加 --spring.profiles.active=local。
     default: scaffold
   servlet:
     multipart:
+      # 文件上传上限（知识模块本身只使用本地物种图片，保留平台通用配置）。
       max-file-size: 20MB
       max-request-size: 25MB
+  web:
+    resources:
+      # 物种图片只走带可见性校验的 /api/knowledge/species/{id}/image；
+      # 关闭默认静态映射，避免绕过 review_status 直接读取 classpath 文件。
+      add-mappings: false
   mvc:
     view:
+      # JSP 课程示例的视图解析：Controller 返回 "teaching/index" -> /WEB-INF/jsp/teaching/index.jsp
       prefix: /WEB-INF/jsp/
       suffix: .jsp
 mybatis:
+  # 知识模块的 SQL 放在 mapper/knowledge/*.xml；注解 Mapper（如登录）仍可混用。
   mapper-locations: classpath*:mapper/**/*.xml
   configuration:
+    # 数据库 snake_case 自动映射为 Java camelCase。
     map-underscore-to-camel-case: true
-senzhi:
-  integration:
-    image:
-      mode: ${IMAGE_MODE:unconfigured}
-    audio:
-      mode: ${AUDIO_MODE:unconfigured}

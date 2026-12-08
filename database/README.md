@@ -1,15 +1,20 @@
-# 数据库脚本
+# 数据库脚本（成员2知识模块）
 
-最终设计为 50 张基础表、8 个普通视图。schema/ 保存本次设计的基线脚本，后端启动不会自动执行这些 SQL。
+本目录保留知识模块运行所需的建库、基础表、视图、角色和演示数据。
 
-1. 手动创建空业务库，可参考 bootstrap/ 中的建库脚本。
-2. 选择该空库，依次执行 schema/01_基础表.sql、schema/02_只读视图.sql、schema/03_基础角色种子.sql。
-3. 基础角色种子不创建用户和演示账号；数据库账号、权限和连接口令需本地配置。
+## 初始化顺序
 
-已有业务库不要直接重跑基础表脚本；后续结构变更统一在 migrations/ 增加经过审核的增量 SQL，初始化业务数据放 seeds/。schema/ 是建新库的基线，不是已开发的业务实现。
+在空库 `senzhi` 中依次执行：
 
-seeds/05_fieldwork_demo.sql 为成员5外业演示数据；seeds/06_knowledge_demo.sql 为成员2知识模块演示数据，包含真实物种、分类树、科普文章与知识关系。知识模块的本地物种图片位于 backend/src/main/resources/static/species-images/，来源和许可见该目录的 sources.json。
+1. `bootstrap/000_create_database.sql`：创建数据库（如尚未创建）。
+2. `schema/01_基础表.sql`：平台基础表；知识模块使用分类、物种、文章、知识节点、关系、收藏、问答等表。
+3. `schema/02_只读视图.sql`：包含 `v_species_sample_counts` 等只读视图。
+4. `schema/03_基础角色种子.sql`：创建固定角色，不创建用户和密码。
+5. `seeds/06_knowledge_demo.sql`：30 个真实物种、106 个分类节点、3 篇科普文章、63 个知识节点、46 条知识关系、20 组问答样例。
 
-成员5负责8张表；成员6负责9张表。计划草稿和发布版本统一保存于成员6的 task_plan，以 DRAFT/PUBLISHED 区分；field_task 不再保存 draft_plan 字段。状态和当前计划版本通过成员5的受控 Service 更新。
+## 说明
 
-详细 ER 图、分工、字段字典及接口约定见项目外同级的 项目资料（非代码）/。modules/ 保留模块数据库协作目录；diagrams/ 保留开发用图目录占位。
+- `01_基础表.sql` 是平台共享基线，保留全部基础表；不要只截取知识表，否则登录、样本计数视图等会缺依赖。
+- `03_基础角色种子.sql` 不内置账号；演示账号使用本机已有账号，或按课程初始化流程创建超级管理员。
+- 物种图片在 `backend/src/main/resources/static/species-images/`，来源和许可见 `sources.json`。
+- 知识模块表结构、约束和设计说明见 `modules/knowledge/README.md`。

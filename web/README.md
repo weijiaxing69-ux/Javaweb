@@ -1,9 +1,30 @@
-# Vue 桌面端
+# Vue 桌面端（成员2知识模块）
 
-在本目录执行 npm ci、npm run dev，访问 http://localhost:5173 。使用 npm（非 Maven）管理依赖。
+本目录只保留知识模块页面。首次运行：
 
-Vite 开发代理将 /api 和 /teaching 转到 127.0.0.1:8080，可用 BACKEND_URL 环境变量修改。Session 请求统一用相对地址，不要有的请求使用 localhost、有的使用 127.0.0.1。
+```powershell
+npm ci
+npm run dev
+```
 
-npm run build 输出 dist。生产部署要另外配置 API 反向代理和 history 路由回退，Vite 开发代理不会被打包进 dist。
+访问 http://localhost:5173 ，进入 `/knowledge`。
 
-当前只有模块导航和进程健康检查，没有业务 CRUD、登录、识别和地图。
+## 路由
+
+- `/`：模块首页
+- `/knowledge`：知识模块概览
+- `/knowledge/taxa`：分类树
+- `/knowledge/species`：物种图鉴
+- `/knowledge/articles`：科普文章
+- `/knowledge/favorites`：我的收藏
+- `/knowledge/relations`：知识关系
+- `/knowledge/entities`：知识节点（专家/管理员）
+- `/knowledge/chat`：知道问答
+
+## 请求约定
+
+- 所有业务请求走 `/api/knowledge/**`，由 Vite 代理到 `http://127.0.0.1:8080`。
+- Session 使用同源 Cookie；写请求带 `X-CSRF-Token`。
+- 401 会触发 `senzhi:knowledge-expired`，页面回到登录状态。
+
+`npm run build` 输出 `dist`；生产部署需要配置 `/api` 反向代理和 history 路由回退。

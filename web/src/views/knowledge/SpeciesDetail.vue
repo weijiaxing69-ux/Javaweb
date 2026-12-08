@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { categoryLabels, dateText, reviewLabels } from './utils.js'
 
+// 物种详情页：展示档案、收藏开关、审核操作和知识关系图入口。
 const route = useRoute()
 const router = useRouter()
 const session = inject('knowledgeSession')
@@ -14,6 +15,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 
+// canEdit 由后端根据“专家/管理员/本人维护”计算，前端不重复实现权限规则。
 const canEdit = computed(() => Boolean(species.value?.canEdit))
 const counts = computed(() => species.value?.sampleCounts || {})
 
@@ -29,6 +31,8 @@ async function load() {
   }
 }
 
+// 收藏是幂等开关：已收藏调用 DELETE，未收藏调用 PUT。
+// 返回新对象而不是原地修改，保持 Vue 的不可变更新习惯。
 async function toggleFavorite() {
   saving.value = true
   error.value = ''
@@ -45,6 +49,7 @@ async function toggleFavorite() {
   }
 }
 
+// 审核操作复用 PATCH /species/{id}，只提交 reviewStatus 一个字段。
 async function review(status) {
   if (!confirm(`确认将该物种档案标记为“${reviewLabels[status]}”？`)) return
   saving.value = true
@@ -59,6 +64,7 @@ async function review(status) {
   }
 }
 
+// 逻辑删除：后台保留历史，前端删除后回到列表页。
 async function remove() {
   if (!confirm(`确认删除物种档案“${species.value.nameZh}”？删除后历史仍保留。`)) return
   saving.value = true
@@ -97,7 +103,7 @@ onMounted(load)
     <template v-else-if="species">
       <figure v-if="species.imageUrl" class="species-cover">
         <img :src="species.imageUrl" :alt="`${species.nameZh}（${species.scientificName}）`" />
-        <figcaption>图片来源：Wikimedia Commons；作者与许可见后端 species-images/sources.json</figcaption>
+        <figcaption>图片来源：Wikimedia Commons / iNaturalist；作者与许可见项目内 species-images/sources.json</figcaption>
       </figure>
       <section class="species-hero">
         <div>

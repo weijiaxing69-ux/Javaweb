@@ -3,6 +3,7 @@ import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { knowledge, write } from '../../api/knowledge/index.js'
 import { entityTypeLabels, reviewLabels } from './utils.js'
 
+// 知识关系页：专家/管理员维护 subject -> predicate -> object，普通用户只读已通过关系。
 const canReview = inject('knowledgeCanReview')
 const rows = ref([])
 const total = ref(0)
@@ -15,6 +16,7 @@ const form = reactive({ subjectId: '', predicate: '', objectId: '', source: '', 
 const filters = reactive({ page: 1, pageSize: 20, reviewStatus: 'APPROVED' })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.pageSize)))
 
+// 关系两端都必须是知识节点；一次取 100 个作为下拉选项，演示数据量足够。
 async function loadEntities() {
   try {
     const result = await knowledge('/entities?pageSize=100')
@@ -41,10 +43,12 @@ async function load() {
   }
 }
 
+// 节点标签同时显示名称和类型，避免同名节点难以区分。
 function entityLabel(entity) {
   return `${entity.name}（${entityTypeLabels[entity.entityType] || entity.entityType}）`
 }
 
+// 新建关系：前端先拦住“主体=客体”，后端还会校验重复关系、节点存在性和审核权限。
 async function create() {
   saving.value = true
   error.value = ''
@@ -68,6 +72,7 @@ async function create() {
   }
 }
 
+// 审核关系：PATCH 只提交 reviewStatus，后端校验专家/管理员身份。
 async function setStatus(row, reviewStatus) {
   if (!confirm(`确认将该关系标记为“${reviewLabels[reviewStatus]}”？`)) return
   saving.value = true

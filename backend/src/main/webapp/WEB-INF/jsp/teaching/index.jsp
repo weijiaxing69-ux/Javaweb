@@ -1,6 +1,13 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%--
+  课程示例首页。
+  JSP 本身是 Servlet：第一次访问时由容器翻译成 Java 再编译执行。
+  这里用 JSTL 的 c:forEach 渲染 JavaBean 列表，用 c:out 输出文本（自动 HTML 转义），
+  用 EL 表达式 ${...} 读取 request/session/application 三种作用域中的数据。
+  所有表单都带 formToken 隐藏域，后台用它校验请求是否来自本页面。
+--%>
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -36,6 +43,7 @@ button.danger{background:#b42318}
 <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
 
 <h2>一、Servlet + Session + Cookie</h2>
+<%-- 这个表单提交给原生 EchoServlet，而不是 Spring Controller；Servlet 会把 note 写入 session 并设置 Cookie。 --%>
 <form action="${pageContext.request.contextPath}/teaching/servlet/echo" method="post">
   <label>演示备注 <input name="note" required maxlength="200" /></label>
   <button type="submit">保存到 session</button>
@@ -75,6 +83,7 @@ button.danger{background:#b42318}
 </c:choose>
 
 <h2>三、新增演示备注</h2>
+<%-- 回填值使用 fn:escapeXml，防止用户输入引号或标签时破坏 HTML 属性。 --%>
 <form action="${pageContext.request.contextPath}/teaching/jsp/notes" method="post">
   <input type="hidden" name="formToken" value="${fn:escapeXml(formToken)}" />
   <label>标题 <input name="title" required maxlength="80" value="${fn:escapeXml(formTitle)}" /></label>

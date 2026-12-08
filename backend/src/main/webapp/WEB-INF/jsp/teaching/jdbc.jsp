@@ -1,6 +1,10 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%--
+  JDBC 查询结果页。rows 是 TeachingJdbcController 传入的 TeachingSpecies 列表，
+  JSP 用 c:forEach 遍历 JavaBean，再通过 getter 读取每一列。
+--%>
 <!doctype html>
 <html lang="zh-CN">
 <head>

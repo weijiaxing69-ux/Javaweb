@@ -4,12 +4,15 @@ import { useRoute } from 'vue-router'
 import { knowledge } from '../../api/knowledge/index.js'
 import { entityTypeLabels } from './utils.js'
 
+// 知识关系图：后端返回 nodes/edges，前端用 SVG 做简单径向布局。
+// 当前物种节点放中心，其他节点均匀分布在圆周上，不引入额外图表库。
 const route = useRoute()
 const graph = ref(null)
 const loading = ref(true)
 const error = ref('')
 const selectedId = ref('')
 
+// 计算每个节点的坐标：中心点 (380,250)，其他节点按角度分布在椭圆上。
 const positions = computed(() => {
   const nodes = graph.value?.nodes || []
   if (!nodes.length) return {}
@@ -17,15 +20,18 @@ const positions = computed(() => {
   const others = nodes.filter(node => node.id !== center)
   const result = { [center]: { x: 380, y: 250 } }
   others.forEach((node, index) => {
+    // 从正上方开始，顺时针平均分布。
     const angle = (Math.PI * 2 * index) / Math.max(others.length, 1) - Math.PI / 2
     result[node.id] = { x: 380 + Math.cos(angle) * 230, y: 250 + Math.sin(angle) * 180 }
   })
   return result
 })
 
+// 选中的节点用于下方详情卡；边只保留两端坐标都存在的，防止画到画布外。
 const selected = computed(() => (graph.value?.nodes || []).find(node => node.id === selectedId.value) || null)
 const edges = computed(() => (graph.value?.edges || []).filter(edge => positions.value[edge.subjectId] && positions.value[edge.objectId]))
 
+// 节点名称超过 10 个字符就截断，避免文字超出圆点。
 function label(name) {
   const text = String(name || '')
   return text.length > 10 ? text.slice(0, 10) + '…' : text
@@ -34,6 +40,7 @@ function label(name) {
 onMounted(async () => {
   loading.value = true
   try {
+    // /species/{id}/graph 只返回已审核关系与当前用户可见节点。
     graph.value = await knowledge(`/species/${route.params.id}/graph`)
     selectedId.value = graph.value.entityId
   } catch (ex) {

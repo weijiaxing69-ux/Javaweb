@@ -1,189 +1,27 @@
 {
   "pages": [
     {
-      "path": "pages/home/index",
-      "style": {
-        "navigationBarTitleText": "森知平台"
-      }
-    },
-    {
-      "path": "pages/workbench/index",
-      "style": {
-        "navigationBarTitleText": "工作台"
-      }
-    },
-    {
-      "path": "pages/profile/index",
-      "style": {
-        "navigationBarTitleText": "我的"
-      }
-    },
-    {
-      "path": "pages/modules/identity/index",
-      "style": {
-        "navigationBarTitleText": "账号权限与平台管理"
-      }
-    },
-    {
       "path": "pages/modules/knowledge/index",
       "style": {
         "navigationBarTitleText": "物种图鉴与知识服务"
       }
     },
     {
-      "path": "pages/modules/recognition/index",
+      "path": "pages/modules/knowledge/manage",
       "style": {
-        "navigationBarTitleText": "识别、样本与观察"
+        "navigationBarTitleText": "知识维护"
       }
     },
     {
-      "path": "pages/modules/community/index",
+      "path": "pages/modules/knowledge/species-edit",
       "style": {
-        "navigationBarTitleText": "社区与专家服务"
+        "navigationBarTitleText": "物种档案"
       }
     },
     {
-      "path": "pages/modules/fieldwork/index",
+      "path": "pages/modules/knowledge/article-edit",
       "style": {
-        "navigationBarTitleText": "单位项目与空间计划"
-      }
-    },
-    {
-      "path": "pages/modules/execution/index",
-      "style": {
-        "navigationBarTitleText": "现场执行、验收与统计"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/organizations/list",
-      "style": {
-        "navigationBarTitleText": "单位列表"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/organizations/detail",
-      "style": {
-        "navigationBarTitleText": "单位详情"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/organizations/create",
-      "style": {
-        "navigationBarTitleText": "单位新建"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/organizations/edit",
-      "style": {
-        "navigationBarTitleText": "单位编辑"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/projects/list",
-      "style": {
-        "navigationBarTitleText": "项目列表"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/projects/detail",
-      "style": {
-        "navigationBarTitleText": "项目详情"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/projects/create",
-      "style": {
-        "navigationBarTitleText": "项目新建"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/projects/edit",
-      "style": {
-        "navigationBarTitleText": "项目编辑"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/work-areas/list",
-      "style": {
-        "navigationBarTitleText": "作业区列表"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/work-areas/detail",
-      "style": {
-        "navigationBarTitleText": "作业区详情"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/work-areas/create",
-      "style": {
-        "navigationBarTitleText": "作业区新建"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/work-areas/edit",
-      "style": {
-        "navigationBarTitleText": "作业区编辑"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/subareas/list",
-      "style": {
-        "navigationBarTitleText": "分区列表"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/subareas/detail",
-      "style": {
-        "navigationBarTitleText": "分区详情"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/subareas/create",
-      "style": {
-        "navigationBarTitleText": "分区新建"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/subareas/edit",
-      "style": {
-        "navigationBarTitleText": "分区编辑"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/tasks/list",
-      "style": {
-        "navigationBarTitleText": "任务列表"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/tasks/detail",
-      "style": {
-        "navigationBarTitleText": "任务详情"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/tasks/create",
-      "style": {
-        "navigationBarTitleText": "任务新建"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/tasks/edit",
-      "style": {
-        "navigationBarTitleText": "任务编辑"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/organizations/members",
-      "style": {
-        "navigationBarTitleText": "单位成员"
-      }
-    },
-    {
-      "path": "pages/modules/fieldwork/work-areas/map",
-      "style": {
-        "navigationBarTitleText": "区域地图"
+        "navigationBarTitleText": "科普文章"
       }
     }
   ],
@@ -191,23 +29,5 @@
     "navigationBarTextStyle": "black",
     "navigationBarBackgroundColor": "#eaf2eb",
     "backgroundColor": "#f4f7f4"
-  },
-  "tabBar": {
-    "color": "#53675a",
-    "selectedColor": "#225d3e",
-    "list": [
-      {
-        "pagePath": "pages/home/index",
-        "text": "首页"
-      },
-      {
-        "pagePath": "pages/workbench/index",
-        "text": "工作台"
-      },
-      {
-        "pagePath": "pages/profile/index",
-        "text": "我的"
-      }
-    ]
   }
 }

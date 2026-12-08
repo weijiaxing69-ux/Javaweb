@@ -1,52 +1,96 @@
-# 森知平台开发工程
+# 森知平台 · 成员2知识模块（精简版）
 
-## Windows桌面应用
+本目录只保留成员2负责的 **物种图鉴与知识服务**，以及该模块运行所需的公共层、数据库脚本和课程知识点示例。
 
-已增加 desktop/ 桌面工程和安装包，详见 [桌面版说明](desktop/README.md)。本机已安装“森知平台”，桌面快捷方式可直接打开；Java和后端随应用启动，无需运行Vite或浏览器。安装包在 desktop/release/Senzhi-1.1.0-x64-Setup.exe，免安装版在 desktop/release/Senzhi-1.1.0-x64-Portable.exe。数据库继续使用本机MySQL。
+完整六人协作代码仍在 Git 分支 `feature/member2-knowledge`；清理前移出的其他成员模块位于同级目录 `../代码_其他成员模块_备份/`，需要时可以恢复。
 
-成员5模块交付说明见 [fieldwork说明](backend/src/main/java/cn/edu/bjfu/senzhi/modules/fieldwork/README.md)。本机访问 http://127.0.0.1:5173/fieldwork ，演示管理者 fw_manager_a / 123456，管理员 fw_admin / 123456。正式使用前更换演示口令。
+## 保留内容
 
-VS Code可运行任务“开发：成员5前后端”；后端必须启用local配置。移动端代码已补齐，仍需HBuilderX和真机验证。
-
-## 使用 VS Code 开发
-
-本机已配置 `.vscode/settings.json`、`tasks.json`、`launch.json` 和扩展推荐。Java、Maven、Vue 和 Codex 扩展已安装；本机使用 `D:/JDK/java24`，Maven 按 pom.xml 的 `release 17` 编译。机器路径仅适用于本机，组员需替换为自己的路径；未修改系统 JAVA_HOME。
-
-1. VS Code 打开整个 Platform 文件夹，等待 Java/Maven 导入完成。
-2. 菜单“终端 → 运行任务”，选择“开发：启动前后端”，启动后访问 http://localhost:5173。
-3. Java 断点调试：先停止已运行的后端，在“运行和调试”中选择“后端：启动并连接断点调试”，按 F5。配置通过 Maven 启动并连接本机5005端口，保留 Servlet/JSP 所需依赖。
-4. Vue 浏览器调试：“前端：启动 Vue 并打开浏览器”。若前端已经运行，先停止对应任务，避免5173端口冲突。
-5. 停止任务：在对应终端按 Ctrl+C，或使用“终端 → 终止任务”。停止 Java 附加调试不会自动结束后端，仍需停止对应 Maven 任务。
-6. 构建：Ctrl+Shift+B 执行 Java 构建；“终端 → 运行任务 → 构建：Vue 前端”执行前端构建。
-
-推荐使用 Red Hat Java 扩展和 Vue Official。Oracle Java 与 Vetur 也已在本机安装；本项目启动 VS Code 时可用 `--disable-extension oracle.oracle-java --disable-extension octref.vetur` 避免重复语言服务，其他项目的安装不变。
-
-“后端：启动（无需数据库）”用于当前骨架。正式接入数据库后，填写自己的 application-local.yml 并选择“后端：启动（连接本地数据库）”；本次未创建或修改数据库账号、口令、表或业务数据。移动端仍使用 HBuilderX 编译和真机运行，VS Code 可编辑其源码。
-
-验证结果：Java 打包、Vue 构建、前后端启动、API开发代理、Servlet、JSP和JDWP调试握手均已通过。默认骨架的健康接口不检测数据库。
-
-IDEA 直接打开此 Platform 文件夹，并将根 pom.xml 作为 Maven 工程导入。Project SDK、Language Level 和 Maven Runner JRE 建议统一为 JDK 17。Spring Boot 使用内嵌 Tomcat，不需要单独配置外置 Tomcat。
-
-## 工程目录
-
-- backend/：Java 后端，Spring Boot、Spring MVC、MyBatis、Servlet/JSP。
-- web/：Vue 3 桌面端，依赖由 npm 管理。
-- mobile/：uni-app Vue 3 移动端，使用 HBuilderX 导入。
-- database/：建库准备、最终基础表与视图、角色种子及后续增量 SQL。
-- .run/：IDEA Maven 运行配置。
-- runtime/：本地运行目录。
-
-设计方案、ER 图、成员分工、接口规范、环境工具汇总、参考数据和资料生成脚本已移到同级的 [项目资料（非代码）](../项目资料（非代码）/)，均保留原文件。
-
-## 启动
-
-在 Platform 根目录运行后端默认骨架模式：
-
-```powershell
-mvn -pl backend spring-boot:run
+```text
+backend/
+  src/main/java/cn/edu/bjfu/senzhi/
+    SenzhiApplication.java        启动类
+    common/api/                   统一响应与异常
+    common/audit/                 操作日志
+    common/security/              登录、Session、CSRF
+    modules/knowledge/            成员2知识模块
+    modules/system/               健康检查
+    teaching/                     Servlet/JSP/JDBC/AOP 课程示例
+  src/main/resources/
+    application*.yml              配置
+    static/species-images/        30 个真实物种图片
+  src/main/webapp/WEB-INF/jsp/    JSP 示例页面
+web/                              Vue 3 桌面端（知识模块页面）
+mobile/                           uni-app 移动端（知识模块页面）
+database/                         建库、基础表、视图、角色、知识演示数据
 ```
 
-另开终端运行桌面端：
+## 知识模块分层
+
+```text
+controller  KnowledgeController      接收强类型请求、校验 Session/CSRF
+service     KnowledgeService         分类、物种、文章、关系、收藏的业务规则
+            GraphService             知识节点与关系图
+            ChatService              知道问答会话、消息与引用
+            KnowledgeAudit           业务快照与操作审计
+            KnowledgeSupport         分页、校验、图片与时间格式
+mapper      KnowledgeMapper          MyBatis 接口，参数/返回值都是实体
+entity      Taxon/Species/Article…   与数据库表一一对应
+dto         *Request/*Query          请求参数
+view        *View/PageResult         前端响应，主键统一为字符串
+resources/mapper/knowledge/KnowledgeMapper.xml  强类型 SQL
+```
+
+一次请求的调用链是：`Controller -> Service -> KnowledgeMapper -> MySQL`。
+Service 不接收或返回 `Map<String,Object>`；JSON 与 Java 类之间的转换由 Spring/Jackson 完成。
+
+## 环境
+
+- JDK 17+
+- Maven 3.9+
+- MySQL 8.0
+- Node.js 22.12+（桌面端）
+- HBuilderX（移动端真机/小程序打包，可选）
+
+## 数据库
+
+```powershell
+mysql -uroot -p < database/bootstrap/000_create_database.sql
+```
+
+在空库 `senzhi` 中依次执行：
+
+```text
+database/schema/01_基础表.sql
+database/schema/02_只读视图.sql
+database/schema/03_基础角色种子.sql
+database/seeds/06_knowledge_demo.sql
+```
+
+说明：
+
+- `01_基础表.sql` 包含平台全部基础表；知识模块直接使用其中的分类、物种、文章、知识节点、关系、收藏、问答等表。
+- `03_基础角色种子.sql` 只创建角色，不创建用户和密码；演示账号使用本机已有账号，或按课程初始化流程创建超级管理员。
+- `06_knowledge_demo.sql` 是成员2演示数据，要求库中已有可用的维护人账号。
+
+## 启动后端
+
+复制配置模板并填写本机数据库口令：
+
+```powershell
+Copy-Item backend/src/main/resources/application-local.example.yml backend/src/main/resources/application-local.yml
+```
+
+`application-local.yml` 已被 Git 忽略，不要提交真实口令。本地配置中的 `senzhi.platform.enabled` 与 `senzhi.knowledge.enabled` 都必须为 `true`（旧配置里的 `senzhi.fieldwork.enabled` 已改名为 `senzhi.platform.enabled`）。启动：
+
+```powershell
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+后端地址：http://127.0.0.1:8080 。健康检查：`/api/health`。
+
+## 启动桌面端
 
 ```powershell
 cd web
@@ -54,25 +98,25 @@ npm ci
 npm run dev
 ```
 
-前端地址：http://localhost:5173 。后端健康检查：http://localhost:8080/api/health 。课程知识点示例：Servlet 为 `/teaching/servlet/echo`；JSP 动态列表与编辑为 `/teaching/jsp`；独立 JDBC 查询为 `/teaching/jdbc`；AOP 统计显示在 `/teaching/jsp` 页面。
+访问 http://127.0.0.1:5173 ，知识模块入口为 `/knowledge`。
 
-默认 scaffold 模式不连接数据库。接入实际业务库时，复制 backend/src/main/resources/application-local.example.yml 为同目录 application-local.yml，填写自己的连接信息，在 backend 目录使用 local 配置启动：
+## 移动端
 
 ```powershell
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+cd mobile
+npm ci
+npm run dev:h5
 ```
 
-建库后在空库中依次执行 database/schema/01_基础表.sql、02_只读视图.sql、03_基础角色种子.sql，不由后端自动执行。详见 database/README.md 和 backend/README.md。
+H5 默认代理到 `http://127.0.0.1:8080`，可用 `SENZHI_MOBILE_BACKEND` 修改。页面入口为 `pages/modules/knowledge/index`。
 
-## 成员1开始开发的位置
+## 课程知识点示例
 
-- backend/src/main/java/cn/edu/bjfu/senzhi/modules/identity/：账号权限和平台管理。
-- backend/src/main/java/cn/edu/bjfu/senzhi/modules/recognition/：识别任务、结果与业务校验；文件、样本、观察按分工协作。
-- backend/src/main/java/cn/edu/bjfu/senzhi/integration/image/：图片识别 API 适配。
-- backend/src/main/java/cn/edu/bjfu/senzhi/integration/audio/：动物声音识别 API 适配。
-- web/src/views/identity/、web/src/views/recognition/：桌面页面。
-- mobile/pages/modules/identity/、mobile/pages/modules/recognition/：移动页面。
+- Servlet：`/teaching/servlet/echo`
+- JSP 动态列表与编辑：`/teaching/jsp`
+- JDBC 独立查询：`/teaching/jdbc`
+- AOP 统计：显示在 `/teaching/jsp` 页面
 
-图像和声音识别优先由 Java 调用外部 API，不强制依赖 Python。密钥与数据库密码放服务端本地配置，不放前端或提交 Git。
+## 说明
 
-成员5的单位、项目、区域、任务基础管理已实现，入口为 /fieldwork；其余业务模块仍主要是骨架。移动端已补齐CLI构建、服务连接设置、共享登录、通知与坐标边界编辑，运行和打包限制见 mobile/README.md。各子工程的 README 保留具体运行说明。
+`teaching` 示例不登录、数据保存在 application 作用域，默认只绑定 `127.0.0.1`，仅用于课堂演示，不是业务接口。正式知识模块使用 Session、CSRF、角色校验和数据库审计。

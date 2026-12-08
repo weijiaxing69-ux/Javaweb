@@ -1,4 +1,5 @@
-# Default skeleton profile starts without MySQL; not production configuration.
+# 默认骨架配置：不连接 MySQL，用于未配置数据库时快速启动进程。
+# 该 profile 下依赖 DataSource 的接口不可用，课程演示请切换到 local profile。
 spring:
   autoconfigure:
     exclude:

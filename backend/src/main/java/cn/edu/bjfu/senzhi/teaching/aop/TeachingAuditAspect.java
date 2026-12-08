@@ -11,7 +11,16 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/** AOP 环绕通知：记录教学方法的执行结果和耗时，不记录参数内容。 */
+/**
+ * AOP 环绕通知：记录教学方法的执行结果和耗时，不记录参数内容。
+ *
+ * <p>@Around("@annotation(audited)") 表示拦截所有标注了 @TeachingAudited 的方法。
+ * joinPoint.proceed() 真正执行目标方法；环绕通知可以在执行前后做事，
+ * 这里统计耗时、成功/失败，并把结果写入 application 作用域。</p>
+ *
+ * <p>判断失败的依据是响应状态码 >= 400，而不是异常：
+ * 有些方法会正常返回错误视图，不会抛异常。</p>
+ */
 @Aspect
 @Component
 public class TeachingAuditAspect {
@@ -27,6 +36,7 @@ public class TeachingAuditAspect {
             success = !failedResponse();
             return result;
         } finally {
+            // 无论目标方法是否抛异常，finally 都会记录耗时。
             long cost = (System.nanoTime() - started) / 1_000_000;
             String label = audited.value().isBlank()
                     ? joinPoint.getSignature().toShortString()
@@ -37,6 +47,7 @@ public class TeachingAuditAspect {
         }
     }
 
+    /** 把统计写入 ServletContext；AOP 可能被非 Web 方法触发，因此先判断请求上下文。 */
     private void record(String line, boolean success) {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servletRequest) {
@@ -49,6 +60,7 @@ public class TeachingAuditAspect {
         }
     }
 
+    /** 当前响应状态码 >= 400 时视为失败。 */
     private boolean failedResponse() {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servletRequest) {
@@ -58,6 +70,7 @@ public class TeachingAuditAspect {
         return false;
     }
 
+    /** 获取 application 作用域中的统计对象，不存在时创建。 */
     private TeachingAuditStats stats(ServletContext context) {
         Object value = context.getAttribute(STATS_ATTR);
         if (value instanceof TeachingAuditStats stats) {
