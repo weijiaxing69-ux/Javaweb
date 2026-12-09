@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.fieldwork.mapper.FieldworkMapper">
+  <select id="selectActor" resultType="map">
+    SELECT u.id AS userId, u.username, u.display_name AS displayName, u.auth_version AS authVersion,
+           GROUP_CONCAT(DISTINCT r.role_code ORDER BY r.role_code SEPARATOR ',') AS roleCodes
+    FROM sys_user u
+    LEFT JOIN sys_user_role ur ON ur.user_id=u.id
+    LEFT JOIN sys_role r ON r.id=ur.role_id
+    WHERE u.username=#{username} AND u.status='ACTIVE' AND u.deleted_at IS NULL
+    GROUP BY u.id, u.username, u.display_name, u.auth_version
+  </select>
+  <select id="selectActorById" resultType="map">
+    SELECT u.id AS userId, u.username, u.display_name AS displayName, u.auth_version AS authVersion,
+           GROUP_CONCAT(DISTINCT r.role_code ORDER BY r.role_code SEPARATOR ',') AS roleCodes
+    FROM sys_user u
+    LEFT JOIN sys_user_role ur ON ur.user_id=u.id
+    LEFT JOIN sys_role r ON r.id=ur.role_id
+    WHERE u.id=#{userId} AND u.status='ACTIVE' AND u.deleted_at IS NULL
+    GROUP BY u.id, u.username, u.display_name, u.auth_version
+  </select>
+  <select id="selectManagerOrganization" resultType="map">
+    SELECT o.id AS organizationId, o.name AS organizationName, om.duty
+    FROM org_member om JOIN organization o ON o.id=om.organization_id
+    WHERE om.user_id=#{userId} AND om.status='ACTIVE' AND om.duty='MANAGER'
+      AND o.status='ACTIVE' AND o.deleted_at IS NULL
+    ORDER BY o.id LIMIT 1
+  </select>
+  <select id="selectOrganizationOverview" resultType="map">
+    SELECT o.id AS organizationId, o.name AS organizationName,
+           (SELECT COUNT(*) FROM org_member om WHERE om.organization_id=o.id AND om.status='ACTIVE') AS memberCount,
+           (SELECT COUNT(*) FROM project p WHERE p.organization_id=o.id AND p.deleted_at IS NULL AND p.status='ACTIVE') AS projectCount,
+           (SELECT COUNT(*) FROM field_task t JOIN project p ON p.id=t.project_id
+             WHERE p.organization_id=o.id AND p.deleted_at IS NULL AND t.deleted_at IS NULL) AS taskCount
+    FROM organization o WHERE o.id=#{organizationId} AND o.status='ACTIVE' AND o.deleted_at IS NULL
+  </select>
+  <select id="selectOrganizations" resultType="map">
+    SELECT o.id AS organizationId, o.name, o.description, o.status,
+           (SELECT GROUP_CONCAT(DISTINCT u.display_name ORDER BY u.display_name SEPARATOR '、')
+              FROM org_member om JOIN sys_user u ON u.id=om.user_id
+             WHERE om.organization_id=o.id AND om.duty='MANAGER' AND om.status='ACTIVE') AS managerNames,
+           (SELECT COUNT(*) FROM org_member om WHERE om.organization_id=o.id AND om.status='ACTIVE') AS memberCount,
+           (SELECT COUNT(*) FROM project p WHERE p.organization_id=o.id AND p.deleted_at IS NULL AND p.status='ACTIVE') AS projectCount,
+           (SELECT COUNT(*) FROM field_task t JOIN project p ON p.id=t.project_id
+             WHERE p.organization_id=o.id AND t.deleted_at IS NULL) AS taskCount
+    FROM organization o WHERE o.deleted_at IS NULL ORDER BY o.id
+  </select>
+  <select id="selectManagerCandidates" resultType="map">
+    SELECT DISTINCT u.id AS userId, u.display_name AS displayName, u.username
+    FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id
+    WHERE u.status='ACTIVE' AND u.deleted_at IS NULL AND r.role_code='ORG_MANAGER'
+    ORDER BY u.display_name
+  </select>
+  <select id="selectMembers" resultType="map">
+    SELECT u.id AS userId, u.display_name AS displayName, u.username,
+           om.duty, om.status, om.joined_at AS joinedAt,
+           COALESCE(GROUP_CONCAT(DISTINCT p.name ORDER BY p.name SEPARATOR '、'), '') AS projectNames,
+           COALESCE(COUNT(DISTINCT p.id),0) AS projectCount
+    FROM org_member om JOIN sys_user u ON u.id=om.user_id
+    LEFT JOIN project_member pm ON pm.user_id=u.id AND pm.status='ACTIVE' AND om.status='ACTIVE'
+    LEFT JOIN project p ON p.id=pm.project_id AND p.organization_id=om.organization_id AND p.deleted_at IS NULL
+    WHERE om.organization_id=#{organizationId}
+    GROUP BY u.id, u.display_name, u.username, om.duty, om.status, om.joined_at
+    ORDER BY FIELD(om.duty,'MANAGER','WORKER'), u.display_name
+  </select>
+  <select id="selectMemberCandidates" resultType="map">
+    SELECT DISTINCT u.id AS userId, u.display_name AS displayName, u.username
+    FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id
+    WHERE u.status='ACTIVE' AND u.deleted_at IS NULL AND r.role_code='FIELD_WORKER'
+      AND NOT EXISTS (SELECT 1 FROM org_member om WHERE om.user_id=u.id AND om.status='ACTIVE'
+                      AND om.organization_id&lt;&gt;#{organizationId})
+      AND NOT EXISTS (SELECT 1 FROM org_member om WHERE om.user_id=u.id AND om.organization_id=#{organizationId}
+                      AND om.status='ACTIVE')
+    ORDER BY u.display_name
+  </select>
+  <select id="selectProjects" resultType="map">
+    SELECT p.id AS projectId, p.name, p.description, p.status, p.manager_id AS managerUserId,
+           manager.display_name AS managerName,
+           COALESCE(GROUP_CONCAT(DISTINCT member.display_name ORDER BY member.display_name SEPARATOR '、'),'') AS memberNames,
+           COUNT(DISTINCT orgm.user_id) AS memberCount,
+           COALESCE(GROUP_CONCAT(DISTINCT orgm.user_id ORDER BY orgm.user_id SEPARATOR ','),'') AS memberIds,
+           COALESCE((SELECT GROUP_CONCAT(DISTINCT wa.name ORDER BY wa.name SEPARATOR '、')
+                     FROM project_work_area pwa JOIN work_area wa ON wa.id=pwa.work_area_id
+                     WHERE pwa.project_id=p.id AND wa.deleted_at IS NULL),'') AS workAreaNames,
+           COALESCE((SELECT GROUP_CONCAT(DISTINCT wa.id ORDER BY wa.id SEPARATOR ',')
+                     FROM project_work_area pwa JOIN work_area wa ON wa.id=pwa.work_area_id
+                     WHERE pwa.project_id=p.id AND wa.deleted_at IS NULL),'') AS workAreaIds
+    FROM project p JOIN sys_user manager ON manager.id=p.manager_id
+    LEFT JOIN project_member pm ON pm.project_id=p.id AND pm.status='ACTIVE'
+    LEFT JOIN org_member orgm ON orgm.organization_id=p.organization_id AND orgm.user_id=pm.user_id
+      AND orgm.status='ACTIVE' AND orgm.duty='WORKER'
+    LEFT JOIN sys_user member ON member.id=orgm.user_id
+    WHERE p.organization_id=#{organizationId} AND p.deleted_at IS NULL
+    GROUP BY p.id, p.name, p.description, p.status, p.manager_id, manager.display_name
+    ORDER BY p.updated_at DESC, p.id DESC
+  </select>
+  <select id="selectWorkAreas" resultType="map">
+    SELECT id AS workAreaId, name, admin_region AS adminRegion, status, boundary_version AS boundaryVersion
+    FROM work_area WHERE organization_id=#{organizationId} AND deleted_at IS NULL AND status='ACTIVE'
+      AND JSON_TYPE(boundary)='OBJECT' ORDER BY name
+  </select>
+  <select id="selectWorkAreasPage" resultType="map">
+    SELECT wa.id AS workAreaId, wa.name, wa.habitat, wa.key_species AS keySpecies,
+           wa.admin_region AS adminRegion, wa.manager_id AS managerUserId, manager.display_name AS managerName,
+           wa.center_longitude AS centerLongitude, wa.center_latitude AS centerLatitude,
+           wa.center_measured_at AS measuredAt, wa.center_accuracy_m AS accuracyM,
+           wa.center_source AS centerSource, wa.center_source_reason AS sourceReason,
+           wa.boundary_shape AS shapeType, wa.boundary_radius_m AS radiusM,
+           wa.status, wa.boundary_version AS boundaryVersion, CAST(wa.boundary AS CHAR) AS boundaryJson,
+           (SELECT COUNT(*) FROM subarea s WHERE s.work_area_id=wa.id AND s.deleted_at IS NULL) AS subareaCount,
+           (SELECT COUNT(*) FROM field_task t WHERE t.work_area_id=wa.id AND t.deleted_at IS NULL) AS taskCount
+    FROM work_area wa JOIN sys_user manager ON manager.id=wa.manager_id
+    WHERE wa.organization_id=#{organizationId} AND wa.deleted_at IS NULL
+      AND (#{query} IS NULL OR #{query}='' OR wa.name LIKE CONCAT('%',#{query},'%')
+           OR wa.admin_region LIKE CONCAT('%',#{query},'%') OR wa.habitat LIKE CONCAT('%',#{query},'%'))
+    ORDER BY wa.updated_at DESC, wa.id DESC LIMIT #{offset}, #{pageSize}
+  </select>
+  <select id="countWorkAreas" resultType="int">
+    SELECT COUNT(*) FROM work_area wa
+    WHERE wa.organization_id=#{organizationId} AND wa.deleted_at IS NULL
+      AND (#{query} IS NULL OR #{query}='' OR wa.name LIKE CONCAT('%',#{query},'%')
+           OR wa.admin_region LIKE CONCAT('%',#{query},'%') OR wa.habitat LIKE CONCAT('%',#{query},'%'))
+  </select>
+  <select id="selectWorkArea" resultType="map">
+    SELECT wa.id AS workAreaId, wa.organization_id AS organizationId, wa.name, wa.habitat,
+           wa.key_species AS keySpecies, wa.admin_region AS adminRegion,
+           wa.manager_id AS managerUserId, manager.display_name AS managerName,
+           wa.center_longitude AS centerLongitude, wa.center_latitude AS centerLatitude,
+           wa.center_measured_at AS measuredAt, wa.center_accuracy_m AS accuracyM,
+           wa.center_source AS centerSource, wa.center_source_reason AS sourceReason, wa.boundary_shape AS shapeType,
+           wa.boundary_radius_m AS radiusM, wa.status, wa.boundary_version AS boundaryVersion,
+           CAST(wa.boundary AS CHAR) AS boundaryJson
+    FROM work_area wa JOIN sys_user manager ON manager.id=wa.manager_id
+    WHERE wa.id=#{workAreaId} AND wa.organization_id=#{organizationId} AND wa.deleted_at IS NULL
+  </select>
+  <select id="selectWorkAreaVersions" resultType="map">
+    SELECT history.version_no AS versionNo, history.center_longitude AS centerLongitude,
+           history.center_latitude AS centerLatitude, history.measured_at AS measuredAt,
+           history.accuracy_m AS accuracyM, history.source, history.source_reason AS sourceReason, history.shape_type AS shapeType,
+           history.radius_m AS radiusM, CAST(history.boundary AS CHAR) AS boundaryJson,
+           history.created_at AS createdAt, creator.display_name AS createdByName
+    FROM work_area_boundary_version history JOIN work_area wa ON wa.id=history.work_area_id
+    LEFT JOIN sys_user creator ON creator.id=history.created_by
+    WHERE history.work_area_id=#{workAreaId} AND wa.organization_id=#{organizationId} AND wa.deleted_at IS NULL
+    ORDER BY history.version_no DESC
+  </select>
+  <insert id="insertWorkArea">
+    INSERT INTO work_area(organization_id,manager_id,name,habitat,key_species,admin_region,
+      center_longitude,center_latitude,center_measured_at,center_accuracy_m,center_source_reason,center_source,boundary_shape,boundary_radius_m,status,boundary_version,boundary)
+    VALUES(#{organizationId},#{managerId},#{name},#{habitat},#{keySpecies},#{adminRegion},
+      #{centerLongitude},#{centerLatitude},#{measuredAt},#{accuracyM},#{sourceReason},#{centerSource},#{shapeType},#{radiusM},'ACTIVE',1,CAST(#{boundary} AS JSON))
+  </insert>
+  <update id="updateWorkArea">
+    UPDATE work_area SET manager_id=#{managerId},name=#{name},habitat=#{habitat},key_species=#{keySpecies},
+      admin_region=#{adminRegion},center_longitude=#{centerLongitude},center_latitude=#{centerLatitude},
+      center_measured_at=#{measuredAt},center_accuracy_m=#{accuracyM},center_source_reason=#{sourceReason},
+      center_source=#{centerSource},boundary_shape=#{shapeType},boundary_radius_m=#{radiusM},
+      boundary_version=#{boundaryVersion},boundary=CAST(#{boundary} AS JSON),status='ACTIVE'
+    WHERE organization_id=#{organizationId} AND id=#{workAreaId} AND deleted_at IS NULL
+  </update>
+  <insert id="insertWorkAreaBoundaryVersion">
+    INSERT INTO work_area_boundary_version(work_area_id,version_no,center_longitude,center_latitude,measured_at,accuracy_m,source_reason,
+      source,coordinate_system,shape_type,radius_m,boundary,created_by)
+    VALUES(#{workAreaId},#{versionNo},#{centerLongitude},#{centerLatitude},#{measuredAt},#{accuracyM},#{sourceReason},#{source},'WGS84',
+      #{shapeType},#{radiusM},CAST(#{boundary} AS JSON),#{createdBy})
+  </insert>
+  <update id="updateWorkAreaStatus">
+    UPDATE work_area SET status=#{status}
+    WHERE organization_id=#{organizationId} AND id=#{workAreaId} AND deleted_at IS NULL
+  </update>
+  <select id="countWorkAreaHistory" resultType="int">
+    SELECT
+      (SELECT COUNT(*) FROM field_task WHERE work_area_id=#{workAreaId} AND deleted_at IS NULL)
+      + (SELECT COUNT(*) FROM subarea WHERE work_area_id=#{workAreaId} AND deleted_at IS NULL)
+      + (SELECT COUNT(*) FROM observation WHERE work_area_id=#{workAreaId} AND deleted_at IS NULL)
+      + (SELECT COUNT(*) FROM species_sample WHERE work_area_id=#{workAreaId} AND deleted_at IS NULL)
+  </select>
+  <select id="countProjectWorkAreaLinks" resultType="int">
+    SELECT COUNT(*) FROM project_work_area WHERE work_area_id=#{workAreaId}
+  </select>
+  <update id="softDeleteWorkArea">
+    UPDATE work_area SET deleted_at=NOW(3),status='DISABLED'
+    WHERE organization_id=#{organizationId} AND id=#{workAreaId} AND deleted_at IS NULL
+  </update>
+  <select id="selectOrganizationMemberIds" resultType="long">
+    SELECT user_id FROM org_member WHERE organization_id=#{organizationId} AND status='ACTIVE' AND duty='WORKER' AND user_id IN
+    <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="selectOrganizationWorkerIds" resultType="long">
+    SELECT user_id FROM org_member WHERE organization_id=#{organizationId} AND status='ACTIVE' AND duty='WORKER' AND user_id IN
+    <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="selectOrganizationWorkAreaIds" resultType="long">
+    SELECT id FROM work_area WHERE organization_id=#{organizationId} AND deleted_at IS NULL AND status='ACTIVE' AND id IN
+    <foreach collection="workAreaIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="selectOrganizationWorkAreaIdsIncludingDisabled" resultType="long">
+    SELECT id FROM work_area WHERE organization_id=#{organizationId} AND deleted_at IS NULL AND id IN
+    <foreach collection="workAreaIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="countManagerRole" resultType="int">
+    SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id
+    WHERE ur.user_id=#{userId} AND r.role_code='ORG_MANAGER'
+  </select>
+  <select id="countActiveMembership" resultType="int">
+    SELECT COUNT(*) FROM org_member WHERE user_id=#{userId} AND status='ACTIVE'
+  </select>
+  <select id="countOrganization" resultType="int">
+    SELECT COUNT(*) FROM organization WHERE id=#{organizationId} AND deleted_at IS NULL
+  </select>
+  <select id="countWorkerCandidate" resultType="int">
+    SELECT COUNT(*) FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id
+      JOIN sys_role r ON r.id=ur.role_id WHERE u.id=#{userId} AND u.status='ACTIVE' AND r.role_code='FIELD_WORKER'
+  </select>
+  <select id="countProjectInOrganization" resultType="int">
+    SELECT COUNT(*) FROM project WHERE id=#{projectId} AND organization_id=#{organizationId} AND deleted_at IS NULL
+  </select>
+  <select id="countMemberInOrganization" resultType="int">
+    SELECT COUNT(*) FROM org_member WHERE organization_id=#{organizationId} AND user_id=#{userId} AND status='ACTIVE'
+  </select>
+  <select id="countManagerInOrganization" resultType="int">
+    SELECT COUNT(*) FROM org_member WHERE organization_id=#{organizationId} AND user_id=#{userId}
+      AND status='ACTIVE' AND duty='MANAGER'
+  </select>
+  <select id="countWorkAreaInOrganization" resultType="int">
+    SELECT COUNT(*) FROM work_area WHERE organization_id=#{organizationId} AND id=#{workAreaId} AND deleted_at IS NULL
+  </select>
+  <insert id="insertOrganization">
+    INSERT INTO organization(name,description,status,created_by) VALUES(#{name},#{description},'ACTIVE',#{createdBy})
+  </insert>
+  <select id="selectLastInsertId" resultType="long">SELECT LAST_INSERT_ID()</select>
+  <insert id="insertOrganizationManager">
+    INSERT INTO org_member(organization_id,user_id,duty,status,joined_at)
+    VALUES(#{organizationId},#{userId},'MANAGER','ACTIVE',NOW(3))
+    ON DUPLICATE KEY UPDATE duty='MANAGER',status='ACTIVE'
+  </insert>
+  <insert id="insertOrganizationMember">
+    INSERT INTO org_member(organization_id,user_id,duty,status,joined_at)
+    VALUES(#{organizationId},#{userId},#{duty},'ACTIVE',NOW(3))
+    ON DUPLICATE KEY UPDATE duty=VALUES(duty),status='ACTIVE'
+  </insert>
+  <update id="updateMemberStatus">
+    UPDATE org_member SET status=#{status} WHERE organization_id=#{organizationId} AND user_id=#{userId} AND duty='WORKER'
+  </update>
+  <update id="updateOrganizationStatus">
+    UPDATE organization SET status=#{status} WHERE id=#{organizationId} AND deleted_at IS NULL
+  </update>
+  <insert id="insertProject">
+    INSERT INTO project(organization_id,manager_id,name,description,status)
+    VALUES(#{organizationId},#{managerId},#{name},#{description},'ACTIVE')
+  </insert>
+  <update id="updateProject">
+    UPDATE project SET manager_id=#{managerId},name=#{name},description=#{description}
+    WHERE organization_id=#{organizationId} AND id=#{projectId} AND deleted_at IS NULL
+  </update>
+  <update id="disableProjectMembers">UPDATE project_member SET status='DISABLED' WHERE project_id=#{projectId}</update>
+  <insert id="upsertProjectMember">
+    INSERT INTO project_member(project_id,user_id,status,joined_at) VALUES(#{projectId},#{userId},'ACTIVE',NOW(3))
+    ON DUPLICATE KEY UPDATE status='ACTIVE'
+  </insert>
+  <delete id="deleteProjectAreas">DELETE FROM project_work_area WHERE project_id=#{projectId}</delete>
+  <insert id="insertProjectArea">
+    INSERT INTO project_work_area(project_id,work_area_id) VALUES(#{projectId},#{workAreaId})
+  </insert>
+  <update id="archiveProject">
+    UPDATE project SET status='ARCHIVED' WHERE organization_id=#{organizationId} AND id=#{projectId} AND deleted_at IS NULL
+  </update>
+</mapper>

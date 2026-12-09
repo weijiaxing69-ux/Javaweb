@@ -1,157 +1,190 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.edu.bjfu.senzhi.modules.execution.mapper.ExecutionMapper">
-  <resultMap id="fieldExecution" type="cn.edu.bjfu.senzhi.modules.execution.entity.FieldExecutionRecord">
-    <id property="id" column="id" />
-    <result property="taskId" column="task_id" />
-    <result property="planId" column="plan_id" />
-    <result property="startedBy" column="started_by" />
-    <result property="startedAt" column="started_at" />
-    <result property="endedAt" column="ended_at" />
-  </resultMap>
-  <resultMap id="flightRecord" type="cn.edu.bjfu.senzhi.modules.execution.entity.FlightRecordRecord">
-    <id property="id" column="id" />
-    <result property="executionId" column="execution_id" />
-    <result property="taskId" column="task_id" />
-    <result property="operatorId" column="operator_id" />
-    <result property="flightNo" column="flight_no" />
-    <result property="startedAt" column="started_at" />
-    <result property="endedAt" column="ended_at" />
-    <result property="description" column="description" />
-    <result property="exceptionNote" column="exception_note" />
-  </resultMap>
-  <resultMap id="positionRecord" type="cn.edu.bjfu.senzhi.modules.execution.entity.PositionRecordRecord">
-    <id property="id" column="id" />
-    <result property="executionId" column="execution_id" />
-    <result property="userId" column="user_id" />
-    <result property="rawLongitude" column="raw_longitude" />
-    <result property="rawLatitude" column="raw_latitude" />
-    <result property="measuredAt" column="measured_at" />
-    <result property="accuracyM" column="accuracy_m" />
-    <result property="source" column="source" />
-    <result property="coordinateSystem" column="coordinate_system" />
-    <result property="originalPayload" column="original_payload" />
-    <result property="createdAt" column="created_at" />
-  </resultMap>
-  <resultMap id="arrivalCheck" type="cn.edu.bjfu.senzhi.modules.execution.entity.ArrivalCheckRecord">
-    <id property="id" column="id" />
-    <result property="executionId" column="execution_id" />
-    <result property="siteId" column="site_id" />
-    <result property="positionId" column="position_id" />
-    <result property="distanceM" column="distance_m" />
-    <result property="insideScope" column="inside_scope" />
-    <result property="accuracyOk" column="accuracy_ok" />
-    <result property="result" column="result" />
-    <result property="reason" column="reason" />
-    <result property="createdAt" column="created_at" />
-  </resultMap>
-  <resultMap id="fieldException" type="cn.edu.bjfu.senzhi.modules.execution.entity.FieldExceptionRecord">
-    <id property="id" column="id" />
-    <result property="executionId" column="execution_id" />
-    <result property="siteId" column="site_id" />
-    <result property="positionId" column="position_id" />
-    <result property="applicantId" column="applicant_id" />
-    <result property="exceptionType" column="exception_type" />
-    <result property="reason" column="reason" />
-    <result property="waiveArrival" column="waive_arrival" />
-    <result property="waiveMaterial" column="waive_material" />
-    <result property="status" column="status" />
-    <result property="reviewerId" column="reviewer_id" />
-    <result property="reviewNote" column="review_note" />
-    <result property="reviewedAt" column="reviewed_at" />
-    <result property="createdAt" column="created_at" />
-  </resultMap>
-
-  <select id="selectActiveExecutionId" resultType="long">
-    SELECT id
-    FROM field_execution
-    WHERE task_id = #{taskId} AND plan_id = #{planId} AND ended_at IS NULL
+  <select id="selectAll" resultType="map">
+    SELECT * FROM ${table} ORDER BY id DESC
   </select>
 
-  <insert id="insertExecution" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
-    INSERT INTO field_execution (task_id, plan_id, started_by, started_at)
-    VALUES (#{taskId}, #{planId}, #{startedBy}, #{startedAt})
-  </insert>
-
-  <select id="selectFlightsByTaskId" resultMap="flightRecord">
-    SELECT f.id, f.execution_id, e.task_id, f.operator_id, f.flight_no,
-           f.started_at, f.ended_at, f.description, f.exception_note
-    FROM flight_record f
-    INNER JOIN field_execution e ON e.id = f.execution_id
-    WHERE e.task_id = #{taskId}
-    ORDER BY f.started_at DESC, f.id DESC
+  <select id="selectById" resultType="map">
+    SELECT * FROM ${table} WHERE id = #{id}
   </select>
 
-  <insert id="insertFlightRecord" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
-    INSERT INTO flight_record
-      (execution_id, operator_id, flight_no, started_at, ended_at, description, exception_note)
+  <insert id="insert" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO ${table}
+    <foreach collection="fields" item="field" separator="," open="(" close=")">
+      `${field.name}`
+    </foreach>
     VALUES
-      (#{executionId}, #{operatorId}, #{flightNo}, #{startedAt}, #{endedAt}, #{description}, #{exceptionNote})
+    <foreach collection="fields" item="field" separator="," open="(" close=")">
+      #{field.value}
+    </foreach>
   </insert>
 
-  <insert id="insertPosition" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
-    INSERT INTO position_record
-      (execution_id, user_id, raw_longitude, raw_latitude, measured_at, accuracy_m,
-       source, coordinate_system, original_payload)
-    VALUES
-      (#{executionId}, #{userId}, #{rawLongitude}, #{rawLatitude}, #{measuredAt}, #{accuracyM},
-       #{source}, 'WGS84', #{originalPayload, typeHandler=org.apache.ibatis.type.StringTypeHandler})
-  </insert>
-
-  <select id="selectPositionByIdAndExecution" resultMap="positionRecord">
-    SELECT id, execution_id, user_id, raw_longitude, raw_latitude, measured_at, accuracy_m,
-           source, coordinate_system, original_payload, created_at
-    FROM position_record
-    WHERE id = #{positionId} AND execution_id = #{executionId}
-  </select>
-
-  <insert id="insertArrivalCheck" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
-    INSERT INTO arrival_check
-      (execution_id, site_id, position_id, distance_m, inside_scope, accuracy_ok, result, reason)
-    VALUES
-      (#{executionId}, #{siteId}, #{positionId}, #{distanceM}, #{insideScope}, #{accuracyOk}, #{result}, #{reason})
-  </insert>
-
-  <select id="selectLatestArrivalChecksByExecutionId" resultMap="arrivalCheck">
-    SELECT a.id, a.execution_id, a.site_id, a.position_id, a.distance_m, a.inside_scope,
-           a.accuracy_ok, a.result, a.reason, a.created_at
-    FROM arrival_check a
-    INNER JOIN (
-      SELECT site_id, MAX(id) AS id
-      FROM arrival_check
-      WHERE execution_id = #{executionId}
-      GROUP BY site_id
-    ) latest ON latest.id = a.id
-    ORDER BY a.site_id
-  </select>
-
-  <insert id="insertFieldException" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
-    INSERT INTO field_exception
-      (execution_id, site_id, position_id, applicant_id, exception_type, reason,
-       waive_arrival, waive_material, status)
-    VALUES
-      (#{executionId}, #{siteId}, #{positionId}, #{applicantId}, #{exceptionType}, #{reason},
-       #{waiveArrival}, #{waiveMaterial}, 'PENDING')
-  </insert>
-
-  <select id="selectExceptionsByExecutionId" resultMap="fieldException">
-    SELECT id, execution_id, site_id, position_id, applicant_id, exception_type, reason,
-           waive_arrival, waive_material, status, reviewer_id, review_note, reviewed_at, created_at
-    FROM field_exception
-    WHERE execution_id = #{executionId}
-    ORDER BY created_at DESC, id DESC
-  </select>
-
-  <select id="selectExceptionByIdAndExecution" resultMap="fieldException">
-    SELECT id, execution_id, site_id, position_id, applicant_id, exception_type, reason,
-           waive_arrival, waive_material, status, reviewer_id, review_note, reviewed_at, created_at
-    FROM field_exception
-    WHERE id = #{exceptionId} AND execution_id = #{executionId}
-  </select>
-
-  <update id="updateExceptionReview">
-    UPDATE field_exception
-    SET status = #{status}, reviewer_id = #{reviewerId}, review_note = #{reviewNote}, reviewed_at = #{reviewedAt}
-    WHERE id = #{exceptionId} AND execution_id = #{executionId} AND status = 'PENDING'
+  <update id="update">
+    UPDATE ${table} SET
+    <foreach collection="fields" item="field" separator=",">
+      `${field.name}` = #{field.value}
+    </foreach>
+    WHERE id = #{id}
   </update>
+
+  <delete id="delete">
+    DELETE FROM ${table} WHERE id = #{id}
+  </delete>
+
+  <select id="selectExecutionForTask" resultType="map">
+    SELECT fe.id, fe.task_id AS taskId, fe.plan_id AS planId, fe.started_by AS startedBy,
+           ft.work_area_id AS workAreaId, wa.organization_id AS organizationId,
+           CAST(tp.area_snapshot AS CHAR) AS areaSnapshot
+    FROM field_execution fe
+    JOIN field_task ft ON ft.id = fe.task_id
+    JOIN work_area wa ON wa.id = ft.work_area_id
+    JOIN task_plan tp ON tp.id = fe.plan_id
+    WHERE fe.task_id = #{taskId} AND fe.id = #{executionId}
+  </select>
+
+  <select id="selectSiteForPlan" resultType="map">
+    SELECT id, plan_id AS planId, code, name, site_type AS siteType,
+           CAST(geometry AS CHAR) AS geometryJson
+    FROM plan_site
+    WHERE plan_id = #{planId} AND id = #{siteId}
+  </select>
+
+  <select id="selectLatestPositionForSite" resultType="map">
+    SELECT pr.id, pr.raw_longitude AS longitude, pr.raw_latitude AS latitude,
+           pr.source, pr.accuracy_m AS accuracyM, pr.measured_at AS measuredAt
+    FROM arrival_check ac
+    JOIN position_record pr ON pr.id = ac.position_id
+    WHERE ac.execution_id = #{executionId} AND ac.site_id = #{siteId}
+    ORDER BY ac.id DESC LIMIT 1
+  </select>
+
+  <insert id="insertObservation" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO observation
+      (recorder_id, organization_id, provisional_name, observed_at, habitat, quantity, description,
+       longitude, latitude, location_source, coordinate_system, work_area_id, execution_id, site_id,
+       visibility, status)
+    VALUES
+      (#{data.recorder_id}, #{data.organization_id}, #{data.provisional_name}, #{data.observed_at},
+       #{data.habitat}, #{data.quantity}, #{data.description}, #{data.longitude}, #{data.latitude},
+       #{data.location_source}, 'WGS84', #{data.work_area_id}, #{data.execution_id}, #{data.site_id},
+       'PRIVATE', 'DRAFT')
+  </insert>
+
+  <update id="updateObservation">
+    UPDATE observation
+    SET provisional_name = #{data.provisional_name}, observed_at = #{data.observed_at},
+        habitat = #{data.habitat}, quantity = #{data.quantity}, description = #{data.description}
+    WHERE id = #{data.id} AND recorder_id = #{data.recorder_id} AND status = 'DRAFT'
+  </update>
+
+  <select id="selectObservationForUpdate" resultType="map">
+    SELECT o.id, o.recorder_id AS recorderId, o.execution_id AS executionId,
+           o.site_id AS siteId, o.status
+    FROM observation o
+    WHERE o.id = #{observationId} AND o.recorder_id = #{userId} AND o.deleted_at IS NULL
+  </select>
+
+  <select id="selectObservationById" resultType="map">
+    SELECT o.id, o.recorder_id AS recorderId, o.organization_id AS organizationId,
+           o.provisional_name AS provisionalName, o.observed_at AS observedAt, o.habitat,
+           o.quantity, o.description, o.longitude, o.latitude, o.location_source AS locationSource,
+           o.coordinate_system AS coordinateSystem, o.work_area_id AS workAreaId,
+           o.execution_id AS executionId, o.site_id AS siteId, o.status, o.created_at AS createdAt
+    FROM observation o WHERE o.id = #{id} AND o.deleted_at IS NULL
+  </select>
+
+  <select id="selectObservationContext" resultType="map">
+    SELECT o.id, o.recorder_id AS recorderId, o.execution_id AS executionId,
+           o.site_id AS siteId, fe.task_id AS taskId, o.work_area_id AS workAreaId,
+           o.organization_id AS organizationId
+    FROM observation o JOIN field_execution fe ON fe.id = o.execution_id
+    WHERE o.id = #{id} AND o.deleted_at IS NULL
+  </select>
+
+  <select id="selectObservationsForExecution" resultType="map">
+    SELECT o.id, o.recorder_id AS recorderId, o.organization_id AS organizationId,
+           o.provisional_name AS provisionalName, o.observed_at AS observedAt, o.habitat,
+           o.quantity, o.description, o.longitude, o.latitude, o.location_source AS locationSource,
+           o.coordinate_system AS coordinateSystem, o.work_area_id AS workAreaId,
+           o.execution_id AS executionId, o.site_id AS siteId, o.status, o.created_at AS createdAt
+    FROM observation o
+    WHERE o.execution_id = #{executionId} AND o.deleted_at IS NULL
+    ORDER BY o.id DESC
+  </select>
+
+  <select id="selectObservationMedia" resultType="map">
+    SELECT ss.id AS sampleId, f.id AS fileId, f.original_name AS originalName,
+           f.mime_type AS mimeType, f.size_bytes AS sizeBytes, ss.media_type AS mediaType,
+           ss.created_at AS createdAt, CONCAT('/api/execution/media/', f.id, '/content') AS contentUrl
+    FROM observation_sample os
+    JOIN species_sample ss ON ss.id = os.sample_id
+    JOIN file_record f ON f.id = ss.file_id
+    WHERE os.observation_id = #{observationId} AND ss.deleted_at IS NULL AND f.deleted_at IS NULL
+    ORDER BY ss.id
+  </select>
+
+  <select id="selectFlightForTask" resultType="map">
+    SELECT fr.id, fr.execution_id AS executionId, fr.operator_id AS operatorId,
+           fe.task_id AS taskId, ft.work_area_id AS workAreaId, wa.organization_id AS organizationId
+    FROM flight_record fr
+    JOIN field_execution fe ON fe.id = fr.execution_id
+    JOIN field_task ft ON ft.id = fe.task_id
+    JOIN work_area wa ON wa.id = ft.work_area_id
+    WHERE fr.id = #{flightId} AND fe.task_id = #{taskId}
+  </select>
+
+  <insert id="insertFileRecord" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO file_record (uploaded_by, original_name, storage_key, mime_type, size_bytes, sha256)
+    VALUES (#{data.uploaded_by}, #{data.original_name}, #{data.storage_key},
+            #{data.mime_type}, #{data.size_bytes}, #{data.sha256})
+  </insert>
+
+  <select id="selectSampleBySha256" resultType="map">
+    SELECT ss.id AS sampleId, ss.file_id AS fileId, ss.media_type AS mediaType,
+           ss.organization_id AS organizationId, ss.work_area_id AS workAreaId,
+           f.original_name AS originalName, f.mime_type AS mimeType, f.size_bytes AS sizeBytes
+    FROM species_sample ss JOIN file_record f ON f.id = ss.file_id
+    WHERE ss.content_sha256 = #{sha256} AND ss.deleted_at IS NULL AND f.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <insert id="insertSpeciesSample" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO species_sample
+      (file_id, content_sha256, media_type, source_observation_id, organization_id,
+       work_area_id, created_by, collected_at, review_status, visibility)
+    VALUES
+      (#{data.file_id}, #{data.content_sha256}, #{data.media_type}, #{data.source_observation_id},
+       #{data.organization_id}, #{data.work_area_id}, #{data.created_by}, #{data.collected_at},
+       'PENDING', 'PRIVATE')
+  </insert>
+
+  <insert id="insertObservationSample">
+    INSERT IGNORE INTO observation_sample (observation_id, sample_id)
+    VALUES (#{observationId}, #{sampleId})
+  </insert>
+
+  <insert id="insertFileRelation">
+    INSERT IGNORE INTO file_relation (file_id, target_type, target_id, usage_code)
+    VALUES (#{fileId}, #{targetType}, #{targetId}, #{usageCode})
+  </insert>
+
+  <select id="selectFileRecord" resultType="map">
+    SELECT id, uploaded_by AS uploadedBy, original_name AS originalName,
+           storage_key AS storageKey, mime_type AS mimeType, size_bytes AS sizeBytes,
+           sha256, deleted_at AS deletedAt
+    FROM file_record WHERE id = #{fileId} AND deleted_at IS NULL
+  </select>
+
+  <select id="selectFlightMedia" resultType="map">
+    SELECT ss.id AS sampleId, f.id AS fileId, f.original_name AS originalName,
+           f.mime_type AS mimeType, f.size_bytes AS sizeBytes, ss.media_type AS mediaType,
+           ss.created_at AS createdAt, CONCAT('/api/execution/media/', f.id, '/content') AS contentUrl
+    FROM file_relation r
+    JOIN file_record f ON f.id = r.file_id
+    JOIN species_sample ss ON ss.file_id = f.id
+    WHERE r.target_type = 'FLIGHT_RECORD' AND r.target_id = #{flightId}
+      AND r.usage_code = 'ORIGINAL' AND f.deleted_at IS NULL AND ss.deleted_at IS NULL
+    ORDER BY r.id
+  </select>
 </mapper>

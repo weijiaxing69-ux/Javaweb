@@ -25,6 +25,8 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
 senzhi:
+  storage:
+    local-directory: ${FILE_STORAGE_DIR:./runtime/uploads}
   integration:
     image:
       mode: ${IMAGE_MODE:unconfigured}

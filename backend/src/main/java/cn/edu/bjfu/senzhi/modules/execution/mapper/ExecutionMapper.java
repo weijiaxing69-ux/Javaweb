@@ -1,44 +1,61 @@
 package cn.edu.bjfu.senzhi.modules.execution.mapper;
 
 import java.util.List;
-import cn.edu.bjfu.senzhi.modules.execution.entity.ArrivalCheckRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FieldExceptionRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FieldExecutionRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FlightRecordRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.PositionRecordRecord;
+import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface ExecutionMapper {
-    Long selectActiveExecutionId(@Param("taskId") Long taskId, @Param("planId") Long planId);
+    List<Map<String, Object>> selectAll(@Param("table") String table);
 
-    int insertExecution(FieldExecutionRecord execution);
+    Map<String, Object> selectById(@Param("table") String table, @Param("id") long id);
 
-    List<FlightRecordRecord> selectFlightsByTaskId(@Param("taskId") Long taskId);
+    int insert(@Param("table") String table,
+               @Param("fields") List<Map<String, Object>> fields,
+               @Param("data") Map<String, Object> data);
 
-    int insertFlightRecord(FlightRecordRecord flight);
+    int update(@Param("table") String table, @Param("id") long id,
+               @Param("fields") List<Map<String, Object>> fields,
+               @Param("data") Map<String, Object> data);
 
-    int insertPosition(PositionRecordRecord position);
+    int delete(@Param("table") String table, @Param("id") long id);
 
-    PositionRecordRecord selectPositionByIdAndExecution(@Param("positionId") Long positionId,
-                                                        @Param("executionId") Long executionId);
+    Map<String, Object> selectExecutionForTask(@Param("taskId") long taskId, @Param("executionId") long executionId);
 
-    int insertArrivalCheck(ArrivalCheckRecord check);
+    Map<String, Object> selectSiteForPlan(@Param("planId") long planId, @Param("siteId") long siteId);
 
-    List<ArrivalCheckRecord> selectLatestArrivalChecksByExecutionId(@Param("executionId") Long executionId);
+    Map<String, Object> selectLatestPositionForSite(@Param("executionId") long executionId, @Param("siteId") long siteId);
 
-    int insertFieldException(FieldExceptionRecord exception);
+    int insertObservation(@Param("data") Map<String, Object> data);
 
-    List<FieldExceptionRecord> selectExceptionsByExecutionId(@Param("executionId") Long executionId);
+    Map<String, Object> selectObservationById(@Param("id") long id);
 
-    FieldExceptionRecord selectExceptionByIdAndExecution(@Param("exceptionId") Long exceptionId,
-                                                         @Param("executionId") Long executionId);
+    Map<String, Object> selectObservationContext(@Param("id") long id);
 
-    int updateExceptionReview(@Param("exceptionId") Long exceptionId,
-                              @Param("executionId") Long executionId,
-                              @Param("reviewerId") Long reviewerId,
-                              @Param("status") String status,
-                              @Param("reviewNote") String reviewNote,
-                              @Param("reviewedAt") java.time.LocalDateTime reviewedAt);
+    List<Map<String, Object>> selectObservationsForExecution(@Param("executionId") long executionId);
+
+    List<Map<String, Object>> selectObservationMedia(@Param("observationId") long observationId);
+
+    Map<String, Object> selectFlightForTask(@Param("taskId") long taskId, @Param("flightId") long flightId);
+
+    int insertFileRecord(@Param("data") Map<String, Object> data);
+
+    Map<String, Object> selectSampleBySha256(@Param("sha256") String sha256);
+
+    int insertSpeciesSample(@Param("data") Map<String, Object> data);
+
+    int insertObservationSample(@Param("observationId") long observationId, @Param("sampleId") long sampleId);
+
+    int insertFileRelation(@Param("fileId") long fileId, @Param("targetType") String targetType,
+                           @Param("targetId") long targetId, @Param("usageCode") String usageCode);
+
+    Map<String, Object> selectFileRecord(@Param("fileId") long fileId);
+
+    List<Map<String, Object>> selectFlightMedia(@Param("flightId") long flightId);
+
+    Map<String, Object> selectObservationForUpdate(@Param("observationId") long observationId,
+                                                   @Param("userId") long userId);
+
+    int updateObservation(@Param("data") Map<String, Object> data);
 }
