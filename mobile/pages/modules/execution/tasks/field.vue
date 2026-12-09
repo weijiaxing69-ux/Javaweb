@@ -2,22 +2,26 @@
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import {
-  applyFieldException, getExecutionProgress, getFieldExceptions, recordPosition,
-  reviewFieldException, startExecution
+  applyFieldException, getExecutionProgress, getFieldExceptions, getFieldObservations,
+  recordPosition, reviewFieldException, saveFieldObservation, startExecution, uploadObservationMedia
 } from '../../../../services/execution/flights.js'
 
 const taskId = ref('')
 const progress = ref(null)
 const exceptions = ref([])
+const observations = ref([])
+const mediaPaths = ref([])
 const loading = ref(false)
 const starting = ref(false)
 const recording = ref(false)
 const applying = ref(false)
+const savingObservation = ref(false)
 const message = ref('')
 const lastCheck = ref(null)
 const reviewNote = ref('')
 const form = reactive({ siteId: '', longitude: '', latitude: '', accuracyM: '', source: 'GPS', measuredAt: '' })
 const exceptionForm = reactive({ exceptionType: 'ARRIVAL_BLOCKED', reason: '', waiveArrival: true, waiveMaterial: false })
+const observationForm = reactive({ provisionalName: '待鉴定', observedAt: '', habitat: '', quantity: '1', description: '' })
 
 const pointSites = computed(() => (progress.value?.sites ?? []).filter(site => site.siteType === 'POINT'))
 const isRunning = computed(() => progress.value?.taskStatus === 'RUNNING')
@@ -32,11 +36,12 @@ async function load() {
   if (!taskId.value) return notify('缺少任务编号')
   loading.value = true
   try {
-    const [nextProgress, nextExceptions] = await Promise.all([
-      getExecutionProgress(taskId.value), getFieldExceptions(taskId.value)
+    const [nextProgress, nextExceptions, nextObservations] = await Promise.all([
+      getExecutionProgress(taskId.value), getFieldExceptions(taskId.value), getFieldObservations(taskId.value)
     ])
     progress.value = nextProgress
     exceptions.value = nextExceptions
+    observations.value = nextObservations
     if (!form.siteId && pointSites.value.length) {
       form.siteId = pointSites.value.find(site => site.mustVisit)?.siteId || pointSites.value[0].siteId
     }
@@ -77,7 +82,7 @@ function captureLocation() {
 
 function useDemoPosition() {
   if (taskId.value !== '9001') return
-  form.longitude = '116.3050000'; form.latitude = '40.0050000'; form.accuracyM = '8'
+  form.longitude = '116.3170000'; form.latitude = '40.0050000'; form.accuracyM = '8'
   form.source = 'TEST'; form.measuredAt = new Date().toISOString()
   notify('已填入本地演示坐标；该 TEST 来源仅在 member6-demo 配置开放')
 }
@@ -133,7 +138,57 @@ function reviewException(item, decision) {
 
 function selectSite(event) {
   const site = pointSites.value[Number(event.detail.value)]
-  if (site) form.siteId = site.siteId
+  if (site) {
+    form.siteId = site.siteId
+    lastCheck.value = null
+  }
+}
+
+function chooseObservationPhotos() {
+  uni.chooseImage({
+    count: 9,
+    sizeType: ['compressed', 'original'],
+    success: result => { mediaPaths.value = [...mediaPaths.value, ...(result.tempFilePaths || [])] },
+    fail: error => notify(`选择照片失败：${error.errMsg || '请重试'}`)
+  })
+}
+
+function chooseObservationAudio() {
+  if (typeof uni.chooseMessageFile !== 'function') return notify('当前环境暂不支持选择音频文件')
+  uni.chooseMessageFile({
+    count: 1,
+    type: 'file',
+    extension: ['mp3', 'wav', 'm4a', 'aac'],
+    success: result => {
+      const files = result.tempFiles || []
+      if (files[0]?.path) mediaPaths.value = [...mediaPaths.value, files[0].path]
+    },
+    fail: error => notify(`选择音频失败：${error.errMsg || '请重试'}`)
+  })
+}
+
+async function saveObservation() {
+  if (savingObservation.value) return
+  if (!form.siteId) return notify('请先选择走查点')
+  if (!observationForm.habitat.trim()) return notify('请填写现场生境')
+  if (lastCheck.value?.result !== 'PASSED' && selectedSite.value?.arrivalResult !== 'PASSED') {
+    return notify('该点位尚未通过到达核验，暂不能保存现场观察')
+  }
+  savingObservation.value = true
+  try {
+    const saved = await saveFieldObservation(taskId.value, form.siteId, observationForm)
+    if (mediaPaths.value.length) {
+      await uploadObservationMedia(taskId.value, saved.id, mediaPaths.value)
+    }
+    mediaPaths.value = []
+    observationForm.provisionalName = '待鉴定'
+    observationForm.habitat = ''
+    observationForm.quantity = '1'
+    observationForm.description = ''
+    notify('现场观察与附件已保存', 'success')
+    await load()
+  } catch (error) { notify(error.message || '保存现场观察失败') }
+  finally { savingObservation.value = false }
 }
 
 function openPlan() {
@@ -176,7 +231,7 @@ onLoad(async options => {
 
     <view class="card">
       <view class="card-title">记录位置并核验到达</view>
-      <view class="hint">只有任务开始后可以记录。服务端保存 GPS 证据，并核对任务边界、样点半径和定位误差。</view>
+      <view class="hint">只有任务开始后可以记录。演示端按当前计划计算距离、范围和精度，并把 GPS 及核验结果保存到后端。</view>
       <button class="action primary" :disabled="!isRunning" @tap="captureLocation">获取设备 GPS</button>
       <button v-if="taskId === '9001'" class="action" :disabled="!isRunning" @tap="useDemoPosition">填入演示坐标</button>
       <picker :range="pointSites" range-key="name" @change="selectSite">
@@ -215,6 +270,29 @@ onLoad(async options => {
         </view>
       </view>
       <view v-if="exceptions.length === 0" class="hint">当前没有例外申请。</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">现场观察与媒体样本</view>
+      <view class="hint">通过到达核验后记录观察。物种不确定时保留“待鉴定”，照片和音频会关联到本次任务与计划点。</view>
+      <input v-model="observationForm.provisionalName" class="input" placeholder="暂定物种；不确定可填待鉴定" />
+      <input v-model="observationForm.quantity" class="input" type="number" placeholder="数量" />
+      <input v-model="observationForm.habitat" class="input" placeholder="生境（必填）" />
+      <textarea v-model="observationForm.description" class="textarea" auto-height maxlength="2000" placeholder="行为说明或现场备注" />
+      <view class="review-actions">
+        <button class="small-button" @tap="chooseObservationPhotos">选择照片</button>
+        <button class="small-button" @tap="chooseObservationAudio">选择音频</button>
+      </view>
+      <view v-if="mediaPaths.length" class="hint">已选择 {{ mediaPaths.length }} 个附件，保存观察时一起上传。</view>
+      <button class="action primary" :disabled="!isRunning || savingObservation" @tap="saveObservation">{{ savingObservation ? '保存与上传中…' : '保存观察与附件' }}</button>
+      <view v-if="observations.length" class="section-title">已保存观察</view>
+      <view v-for="item in observations" :key="item.id" class="exception-row">
+        <strong>{{ item.provisionalName || '待鉴定' }} · {{ item.status }}</strong>
+        <text>{{ item.habitat }} · 数量 {{ item.quantity ?? '未填' }}</text>
+        <text>{{ item.description }}</text>
+        <text>附件 {{ item.media?.length || 0 }} 个 · 坐标系 {{ item.coordinateSystem || 'WGS84' }}</text>
+      </view>
+      <view v-if="observations.length === 0" class="hint">暂无现场观察记录。</view>
     </view>
   </view>
 </template>

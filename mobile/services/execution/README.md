@@ -1,4 +1,7 @@
-# 现场执行、验收与统计
+# 计划与现场执行接口
 
-`plan.js`封装任务上下文、草稿、发布和计划历史API；`flights.js`封装执行批次、现场定位、到达核验、例外处理和无人机架次API，均复用`services/request.js`。
-组内真实身份和任务服务端口仍待组长接入；本地成员6演示端口仅在显式启用 `member6-demo` 时存在。成果提交、验收与统计API不属于本次实现范围。
+`plan.js` 用 `/api/execution/records/task_plan` 和 `/plan_site` 做草稿、版本及计划点读写。
+
+`flights.js` 使用通用记录 CRUD 保存 `field_execution`、`position_record`、`arrival_check`、`field_exception`、`flight_record`，并使用专用观察记录和媒体上传路由保存现场观察、照片与音频。每个请求都由 `services/request.js` 建立或复用服务端 Session，并携带 CSRF Token。
+
+服务端没有旧版 `/api/execution/tasks/{id}/context`、`/start`、`/positions`、`/flights` 与 `/exceptions` 路由。移动端通过计划与执行记录组合当前页面需要的数据；定位距离和区域判断目前属于演示端计算。
