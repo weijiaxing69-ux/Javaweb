@@ -140,6 +140,9 @@ export async function getExecutionProgress(taskId) {
   const plan = execution
     ? (await listRecords('task_plan')).find(row => String(row.id) === String(execution.plan_id))
     : await planForTask(taskId)
+  const areaSnapshot = jsonValue(plan?.area_snapshot)
+  const boundary = areaSnapshot.taskBoundary || areaSnapshot.boundary
+    || areaSnapshot.scopeBoundary || areaSnapshot.workAreaBoundary || null
   const planId = execution?.plan_id || plan?.id
   const planSites = planId
     ? (await listRecords('plan_site')).filter(row => String(row.plan_id) === String(planId))
@@ -162,6 +165,7 @@ export async function getExecutionProgress(taskId) {
     taskStatus: execution ? (execution.ended_at ? 'COMPLETED' : 'RUNNING') : 'NOT_STARTED',
     executionId: execution?.id || null,
     planId: planId || null,
+    boundary,
     sites,
     completedCount: sites.filter(site => site.result === 'PASSED').length,
     requiredCount: sites.filter(site => site.mustVisit).length,
@@ -172,6 +176,34 @@ export async function getExecutionProgress(taskId) {
 
 export async function recordPosition(taskId, data) {
   const execution = await executionForTask(taskId, true)
+  const point = [Number(data.longitude), Number(data.latitude)]
+  if (!Number.isFinite(point[0]) || point[0] < -180 || point[0] > 180
+    || !Number.isFinite(point[1]) || point[1] < -90 || point[1] > 90) {
+    throw new Error('经纬度格式不正确，请输入有效的 WGS84 坐标。')
+  }
+
+  const userId = uni.getStorageSync('senzhi-user-id')
+  if (!userId) throw new Error('当前会话没有用户编号，请重新选择外业执行身份。')
+  const measuredAt = localDateTime(data.measuredAt)
+  const source = data.source || 'GPS'
+  const position = await createRecord('position_record', {
+    execution_id: Number(execution.id),
+    user_id: Number(userId),
+    raw_longitude: point[0],
+    raw_latitude: point[1],
+    measured_at: measuredAt,
+    accuracy_m: data.accuracyM == null ? null : Number(data.accuracyM),
+    source,
+    coordinate_system: 'WGS84',
+    original_payload: data.originalPayload || { source, coordinateSystem: 'WGS84' }
+  })
+
+  // 没选样点时只存位置，不伪造一条到达核验。
+  if (!data.siteId) {
+    return { positionId: position.id, siteId: null, result: null, distanceM: null,
+      insideScope: null, accuracyOk: null, reason: '位置已保存；未选择计划点，因此没有执行到达核验。' }
+  }
+
   const siteId = Number(data.siteId)
   const plan = (await listRecords('task_plan')).find(row => String(row.id) === String(execution.plan_id))
   const siteRow = (await listRecords('plan_site')).find(row => String(row.id) === String(siteId)
@@ -180,34 +212,23 @@ export async function recordPosition(taskId, data) {
   const geometry = jsonValue(siteRow.geometry, null)
   if (siteRow.site_type !== 'POINT' || geometry?.type !== 'Point') throw new Error('当前计划点不是可核验的走查点。')
 
-  const point = [Number(data.longitude), Number(data.latitude)]
-  const target = geometry.coordinates
-  const distanceM = haversineMeters(point, target)
+  const distanceM = haversineMeters(point, geometry.coordinates)
   const planData = jsonValue(plan?.area_snapshot)
-  const boundary = planData.taskBoundary || planData.boundary || planData.scopeBoundary || planData.workAreaBoundary
-  const insideScope = insideGeometry(point, boundary)
+  const taskBoundary = planData.taskBoundary || planData.boundary || planData.scopeBoundary || planData.workAreaBoundary
+  const insideScope = insideGeometry(point, taskBoundary)
   const accuracyLimit = Number(siteRow.max_accuracy_m || 0)
-  const accuracyOk = !accuracyLimit || Number(data.accuracyM || 0) <= accuracyLimit
+  const hasAccuracy = data.accuracyM !== null && data.accuracyM !== undefined && data.accuracyM !== ''
+    && Number.isFinite(Number(data.accuracyM))
+  const accuracyOk = !accuracyLimit || (hasAccuracy && Number(data.accuracyM) <= accuracyLimit)
   const radius = Number(siteRow.arrival_radius_m || 50)
-  const passed = distanceM <= radius && insideScope && accuracyOk
-  const reason = passed ? '范围内且位于到达半径内，定位精度符合要求。'
-    : !insideScope ? '当前位置超出计划任务范围。'
-      : !accuracyOk ? '定位精度不足，请重新定位或提交例外申请。'
-        : `距计划点约 ${Math.round(distanceM)} 米，超过 ${radius} 米到达半径。`
+  const sourceCanAutoPass = source === 'GPS' || source === 'TEST'
+  const passed = sourceCanAutoPass && distanceM <= radius && insideScope && accuracyOk
+  let reason = '范围内且位于到达半径内，定位精度符合要求。'
+  if (source !== 'GPS' && source !== 'TEST') reason = '人工补位位置已保存，需负责人处理例外，不会自动通过到达核验。'
+  else if (!insideScope) reason = '当前位置超出计划任务范围。'
+  else if (!accuracyOk) reason = '定位精度不足，请重新定位或提交例外申请。'
+  else if (distanceM > radius) reason = `距计划点约 ${Math.round(distanceM)} 米，超过 ${radius} 米到达半径。`
 
-  const userId = uni.getStorageSync('senzhi-user-id')
-  const measuredAt = localDateTime(data.measuredAt)
-  const position = await createRecord('position_record', {
-    execution_id: Number(execution.id),
-    user_id: Number(userId),
-    raw_longitude: point[0],
-    raw_latitude: point[1],
-    measured_at: measuredAt,
-    accuracy_m: data.accuracyM == null ? null : Number(data.accuracyM),
-    source: data.source || 'GPS',
-    coordinate_system: 'WGS84',
-    original_payload: data.originalPayload || { source: data.source || 'GPS', coordinateSystem: 'WGS84' }
-  })
   const check = await createRecord('arrival_check', {
     execution_id: Number(execution.id),
     site_id: siteId,
