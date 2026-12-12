@@ -97,16 +97,6 @@
     SELECT * FROM sys_user WHERE username=#{username} AND deleted_at IS NULL
   </select>
 
-  <select id="selectActor" resultType="map">
-    SELECT id,
-           display_name AS displayName,
-           auth_version AS authVersion
-    FROM sys_user
-    WHERE username = #{identity}
-      AND status = 'ACTIVE'
-      AND deleted_at IS NULL
-  </select>
-
   <select id="roles" resultType="string">
     SELECT r.role_code FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id WHERE ur.user_id=#{id}
   </select>

@@ -215,7 +215,7 @@ public class ExecutionService {
         if (mapper.selectFlightForTask(taskId, flightId) == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这条架次记录。");
         }
-        return withContentUrls(mapper.selectFlightMedia(taskId, flightId));
+        return withContentUrls(mapper.selectFlightMedia(flightId));
     }
 
     public Map<String, Object> fileContent(long fileId) {
