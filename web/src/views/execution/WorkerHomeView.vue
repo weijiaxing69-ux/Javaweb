@@ -63,11 +63,11 @@ watch(method, load)
 
 <template>
   <div class="page-stack worker-home">
-    <section class="welcome-banner worker-banner"><div><span class="eyebrow light-eyebrow">外业执行工作台</span><h1>{{ methodLabel }}执行记录</h1><p>查看现场执行批次，继续定位核验、现场采集或无人机架次记录。</p></div><div class="banner-emblem">{{ method === 'DRONE' ? '飞' : '野' }}</div></section>
+    <section class="welcome-banner worker-banner"><div><span class="eyebrow light-eyebrow">外业执行工作台</span><h1>{{ methodLabel }}执行记录</h1><p>查看已写入现场执行批次的记录。计划和定位证据由执行相关数据表保存。</p></div><div class="banner-emblem">{{ method === 'DRONE' ? '飞' : '野' }}</div></section>
 
-    <section class="surface-card task-id-entry"><div><span class="eyebrow">打开任务</span><h2>输入已分派任务编号</h2><p>收到负责人分派后，在这里输入任务编号，继续现场核验和成果采集。</p></div><form @submit.prevent="openTask(taskIdInput)"><label>任务编号<input v-model.trim="taskIdInput" type="number" min="1" required placeholder="输入任务编号" /></label><button class="primary-button">打开现场页 →</button></form></section>
+    <section class="surface-card task-id-entry"><div><span class="eyebrow">打开任务</span><h2>输入已分派任务 ID</h2><p>任务接收和人员分派由任务管理模块维护；此处不提供虚构的待办任务列表。</p></div><form @submit.prevent="openTask(taskIdInput)"><label>任务 ID<input v-model.trim="taskIdInput" type="number" min="1" required placeholder="例如 9001" /></label><button class="primary-button">打开现场页 →</button></form></section>
 
-    <header class="task-list-heading"><div><span class="eyebrow">现场作业记录</span><h2>我的{{ methodLabel }}记录 <span>{{ visibleExecutions.length }}</span></h2></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新' }}</button></header>
+    <header class="task-list-heading"><div><span class="eyebrow">执行表 field_execution</span><h2>我的{{ methodLabel }}记录 <span>{{ visibleExecutions.length }}</span></h2></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新' }}</button></header>
     <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
     <div v-if="loading && !records.length" class="surface-card task-list-empty"><strong>正在读取执行批次…</strong></div>
     <div v-else-if="visibleExecutions.length" class="worker-execution-list">
@@ -76,7 +76,7 @@ watch(method, load)
         <div class="worker-card-actions"><span :class="execution.ended_at ? 'finished-chip' : 'running-chip'">{{ execution.stateLabel }}</span><button class="primary-button" @click="openTask(execution.task_id)">查看记录 →</button><button v-if="method === 'DRONE'" class="secondary-button" @click="router.push(`/field/tasks/${execution.task_id}/flights`)" >架次</button></div>
       </article>
     </div>
-    <section v-else class="surface-card task-list-empty"><span class="empty-illustration">◎</span><h3>还没有{{ methodLabel }}执行记录</h3><p>收到负责人分派的任务编号后，可从上方进入现场页开始作业。</p></section>
+    <section v-else class="surface-card task-list-empty"><span class="empty-illustration">◎</span><h3>还没有{{ methodLabel }}执行记录</h3><p>待分派任务列表没有包含在当前九张执行数据表中。收到任务 ID 后可从上方进入现场页。</p></section>
   </div>
 </template>
 

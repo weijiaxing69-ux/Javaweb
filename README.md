@@ -2,7 +2,7 @@
 
 ## 使用 VS Code 开发
 
-本机已配置 `.vscode/settings.json`、`tasks.json`、`launch.json` 和扩展推荐。Java、Maven、Vue 和 Codex 扩展已安装；本机使用 `D:/jdk/jdk-24.0.2`，Maven 按 pom.xml 的 `release 17` 编译。机器路径仅适用于本机，组员需替换为自己的路径；未修改系统 JAVA_HOME。
+本机配置使用 JDK17、Maven3.9.9 和 Node24。实际路径保存在被忽略的 `runtime/dev-tools.local.json`，启动脚本只设置当前进程环境。VS Code 任务已接入 `scripts/dev/`；其他组员按自己的工具安装位置配置，源码目标仍为 Java17。成员6阶段记录见[第一阶段说明](docs/execution/stage-1.md)、[第二阶段说明](docs/execution/stage-2.md)和[第三阶段说明](docs/execution/stage-3.md)。
 
 1. VS Code 打开整个 Platform 文件夹，等待 Java/Maven 导入完成。
 2. 菜单“终端 → 运行任务”，选择“开发：启动前后端”，启动后访问 http://localhost:5173。
@@ -13,11 +13,15 @@
 
 推荐使用 Red Hat Java 扩展和 Vue Official。Oracle Java 与 Vetur 也已在本机安装；本项目启动 VS Code 时可用 `--disable-extension oracle.oracle-java --disable-extension octref.vetur` 避免重复语言服务，其他项目的安装不变。
 
-“后端：启动（无需数据库）”用于当前骨架。正式接入数据库后，填写自己的 application-local.yml 并选择“后端：启动（连接本地数据库）”；本次未创建或修改数据库账号、口令、表或业务数据。移动端仍使用 HBuilderX 编译和真机运行，VS Code 可编辑其源码。
+“后端：启动（无需数据库）”保留骨架模式；“开发：启动前后端”现采用 local 配置。成员6的独立开发库位于 127.0.0.1:3307，库名 senzhi_member6，已导入基础表、视图和角色；本地连接配置不提交 Git。移动端采用微信小程序，仍需配置实际 AppID 并验证会话、定位与上传。
 
-验证结果：Java 打包、Vue 构建、前后端启动、API开发代理、Servlet、JSP和JDWP调试握手均已通过。默认骨架的健康接口不检测数据库。
+验证范围和结果以 docs/execution/verification.json 为准。默认健康接口只检测进程；显式启用 `-DatabaseChecks` 会运行数据库读写事务集成检查，测试夹具在事务结束时回滚。
+
+成员6功能1–3包含计划发布、无人机巡查与架次记录、现场执行/GPS到点核验及例外处理。明日汇报的本地演示数据、启动方式和演示顺序见[成员6功能1–3演示说明](docs/execution/member6-demo.md)；演示适配器仅在明确启用 `local,member6-demo` 时生效。
 
 IDEA 直接打开此 Platform 文件夹，并将根 pom.xml 作为 Maven 工程导入。Project SDK、Language Level 和 Maven Runner JRE 建议统一为 JDK 17。Spring Boot 使用内嵌 Tomcat，不需要单独配置外置 Tomcat。
+
+成员6功能1–3实现和构建记录见[阶段6记录](docs/execution/stage-6.md)。明日汇报的本地演示数据、启动方式和演示顺序见[成员6功能1–3演示说明](docs/execution/member6-demo.md)；演示适配器仅在明确启用 `local,member6-demo` 时生效。
 
 ## 工程目录
 
@@ -28,7 +32,7 @@ IDEA 直接打开此 Platform 文件夹，并将根 pom.xml 作为 Maven 工程�
 - .run/：IDEA Maven 运行配置。
 - runtime/：本地运行目录。
 
-设计方案、ER 图、成员分工、接口规范、环境工具汇总、参考数据和资料生成脚本已移到同级的 [项目资料（非代码）](../项目资料（非代码）/)，均保留原文件。
+设计方案、成员分工、接口规范与环境工具汇总位于同级的 [森知平台最终设计方案](../森知平台最终设计方案/)。
 
 ## 启动
 

@@ -1,17 +1,22 @@
-const STORAGE_KEY='senzhi.apiBaseUrl'
-let browser=false
-// #ifdef H5
-browser=true
-// #endif
-export const IS_H5=browser
-export function normalizeServer(value){
-  const url=String(value||'').trim().replace(/\/+$/,'')
-  if(!url)return ''
-  if(!/^https?:\/\/(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::\d{1,5})?$/.test(url))throw new Error('请输入完整服务地址，如 http://电脑局域网IP:18080，不要包含路径或账号密码')
-  const port=url.match(/:(\d+)$/)
-  if(port&&(Number(port[1])<1||Number(port[1])>65535))throw new Error('服务端口须为1至65535')
+// Real phone: replace localhost with your PC LAN address.
+export const API_BASE_URL = 'http://127.0.0.1:8080'
+
+export function getApiBaseUrl() {
+  try {
+    const saved = uni.getStorageSync('senzhi-api-base-url')
+    return String(saved || API_BASE_URL).replace(/\/$/, '')
+  } catch {
+    return API_BASE_URL
+  }
+}
+
+export function setApiBaseUrl(value) {
+  const url = String(value || '').trim().replace(/\/$/, '')
+  if (!/^https?:\/\//i.test(url)) throw new Error('请输入以 http:// 或 https:// 开头的后端地址。')
+  uni.setStorageSync('senzhi-api-base-url', url)
+  // 主机变更后清除旧 Session，避免把旧地址的 Cookie 发给新地址。
+  for (const key of ['senzhi-session-cookie', 'senzhi-session-csrf', 'senzhi-session-role', 'senzhi-session-identity', 'senzhi-user-id']) {
+    uni.removeStorageSync(key)
+  }
   return url
 }
-export function getApiBaseUrl(){return uni.getStorageSync(STORAGE_KEY)||''}
-export function setApiBaseUrl(value){const url=normalizeServer(value);uni.setStorageSync(STORAGE_KEY,url);uni.$emit?.('senzhi:server-changed');return url}
-export function serverLabel(){return getApiBaseUrl()||(IS_H5?'当前站点（自动代理）':'尚未设置，请填写电脑局域网地址')}

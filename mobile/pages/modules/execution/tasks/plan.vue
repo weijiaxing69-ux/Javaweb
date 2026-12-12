@@ -40,11 +40,12 @@ const mapBounds = computed(() => {
     minLat: Math.min(...lats) - latSpan * 0.08, maxLat: Math.max(...lats) + latSpan * 0.08 }
 })
 
-function emptySite() {
+function emptySite(siteType = 'POINT') {
+  const isLine = siteType === 'LINE'
   return {
-    code: '', name: '', siteType: 'POINT',
-    geometryText: '{"type":"Point","coordinates":[116.3,40.0]}',
-    mustVisit: true, arrivalRadiusM: '50', maxAccuracyM: '30',
+    code: '', name: '', siteType,
+    geometryText: '',
+    mustVisit: !isLine, arrivalRadiusM: isLine ? '' : '50', maxAccuracyM: isLine ? '' : '30',
     minPhotos: '1', minAudio: '0', instructions: ''
   }
 }
@@ -135,6 +136,20 @@ function beginDrawing(mode) {
   drawingMode.value = mode; drawingPoints.value = []; drawMap()
 }
 
+function beginLineDrawing() {
+  if (drawingPoints.value.length) return notify('请先完成或取消当前绘制，再开始路线')
+  let index = selectedSiteIndex.value
+  if (sites.value[index]?.siteType !== 'LINE') {
+    index = sites.value.findIndex(site => site.siteType === 'LINE')
+    if (index < 0) {
+      addSite('LINE')
+      index = sites.value.length - 1
+    }
+    selectedSiteIndex.value = index
+  }
+  beginDrawing('siteLine')
+}
+
 function onMapTap(event) {
   if (!drawingMode.value || !mapRect.value) return
   const touch = event.changedTouches?.[0] || event.touches?.[0] || {}
@@ -174,13 +189,13 @@ function finishDrawing() {
 function loadDemoPlan() {
   if (taskId.value !== '9001' || !taskContext.value) return
   sites.value = [{ code: 'P01', name: '林缘调查样点', siteType: 'POINT', orderNo: 0,
-    geometryText: JSON.stringify({ type: 'Point', coordinates: [116.305, 40.005] }, null, 2),
+    geometryText: JSON.stringify({ type: 'Point', coordinates: [116.317, 40.005] }, null, 2),
     mustVisit: true, arrivalRadiusM: '120', maxAccuracyM: '50', minPhotos: '2', minAudio: '0', instructions: '记录林缘植物和动物活动痕迹。' }]
   selectedSiteIndex.value = 0
   dronePlan.value = { enabled: true,
-    surveyAreaText: JSON.stringify({ type: 'Polygon', coordinates: [[[116.303, 40.003], [116.307, 40.003], [116.307, 40.007], [116.303, 40.007], [116.303, 40.003]]] }, null, 2),
-    takeoffPointText: JSON.stringify({ type: 'Point', coordinates: [116.301, 40.001] }, null, 2),
-    landingPointText: JSON.stringify({ type: 'Point', coordinates: [116.309, 40.001] }, null, 2),
+    surveyAreaText: JSON.stringify({ type: 'Polygon', coordinates: [[[116.315, 40.003], [116.319, 40.003], [116.319, 40.007], [116.315, 40.007], [116.315, 40.003]]] }, null, 2),
+    takeoffPointText: JSON.stringify({ type: 'Point', coordinates: [116.314, 40.001] }, null, 2),
+    landingPointText: JSON.stringify({ type: 'Point', coordinates: [116.320, 40.001] }, null, 2),
     imageRequirementsText: JSON.stringify({ resolution: '20MP', overlap: '80%', captureMode: '垂直影像' }, null, 2) }
   snapshots.value.area = JSON.stringify({ boundaryVersion: taskContext.value.boundaryVersion, boundary: taskContext.value.boundary }, null, 2)
   snapshots.value.task = JSON.stringify({ taskId: taskContext.value.taskId, taskNo: taskContext.value.taskNo,
@@ -300,14 +315,23 @@ async function openVersion(planVersionId) {
   }
 }
 
-function addSite() { sites.value.push(emptySite()); selectedSiteIndex.value = sites.value.length - 1; dirty.value = true; drawMap() }
+function addSite(siteType = 'POINT') { sites.value.push(emptySite(siteType)); selectedSiteIndex.value = sites.value.length - 1; dirty.value = true; drawMap() }
 function removeSite(index) {
   sites.value.splice(index, 1)
   sites.value.forEach((site, orderNo) => { site.orderNo = orderNo })
   selectedSiteIndex.value = Math.max(0, Math.min(selectedSiteIndex.value, sites.value.length - 1))
   dirty.value = true; drawMap()
 }
-function changeSiteType(site, event) { site.siteType = ['POINT', 'LINE'][Number(event.detail.value)] || 'POINT'; dirty.value = true; drawMap() }
+function changeSiteType(site, event) {
+  const nextType = ['POINT', 'LINE'][Number(event.detail.value)] || 'POINT'
+  if (site.siteType === nextType) return
+  site.geometryText = ''
+  site.siteType = nextType
+  site.mustVisit = nextType === 'POINT'
+  if (nextType === 'POINT') { site.arrivalRadiusM ||= '50'; site.maxAccuracyM ||= '30' }
+  else { site.arrivalRadiusM = ''; site.maxAccuracyM = '' }
+  dirty.value = true; drawMap()
+}
 function changeMustVisit(site, event) { site.mustVisit = Boolean(event.detail.value) }
 
 async function save() {
@@ -419,7 +443,7 @@ onLoad(async options => {
     <view v-if="message" class="notice">{{ message }}</view>
     <view class="section-head">
       <view class="section-title">计划点与样线</view>
-      <button class="small-button" @tap="addSite">添加</button>
+      <view class="section-actions"><button v-if="taskContext?.executionMethod !== 'DRONE'" class="small-button" @tap="addSite('POINT')">添加走查点</button><button class="small-button" @tap="addSite('LINE')">{{ taskContext?.executionMethod === 'DRONE' ? '添加计划样线' : '添加走查路线' }}</button></view>
     </view>
     <view v-if="taskContext?.boundary" class="map-card">
       <view class="map-title">作业区计划示意图</view>
@@ -430,11 +454,11 @@ onLoad(async options => {
         </picker>
       </view>
       <view class="map-tools">
-        <button class="small-button" @tap="beginDrawing('sitePoint')">绘制样点</button>
-        <button class="small-button" @tap="beginDrawing('siteLine')">绘制样线</button>
-        <button class="small-button" @tap="beginDrawing('surveyArea')">绘制无人机巡查区</button>
-        <button class="small-button" @tap="beginDrawing('takeoff')">设置起飞点</button>
-        <button class="small-button" @tap="beginDrawing('landing')">设置降落点</button>
+        <button v-if="taskContext?.executionMethod !== 'DRONE'" class="small-button" @tap="beginDrawing('sitePoint')">设置走查点</button>
+        <button class="small-button" @tap="beginLineDrawing">{{ taskContext?.executionMethod === 'DRONE' ? '绘制计划样线' : '绘制走查路线' }}</button>
+        <button v-if="taskContext?.executionMethod === 'DRONE'" class="small-button" @tap="beginDrawing('surveyArea')">绘制无人机巡查区</button>
+        <button v-if="taskContext?.executionMethod === 'DRONE'" class="small-button" @tap="beginDrawing('takeoff')">设置起飞点</button>
+        <button v-if="taskContext?.executionMethod === 'DRONE'" class="small-button" @tap="beginDrawing('landing')">设置降落点</button>
         <button v-if="drawingMode === 'siteLine' || drawingMode === 'surveyArea'" class="small-button finish" @tap="finishDrawing">完成绘制</button>
       </view>
       <view class="map-hint">{{ drawingMode ? '绘制中：点击地图；样线至少 2 点，巡查区至少 3 点后完成。' : '当前不在绘制状态。' }}</view>
@@ -442,10 +466,10 @@ onLoad(async options => {
       <view class="map-legend">绿线：任务边界　蓝色：计划点/样线　深绿：无人机巡查区　圆点：起降点</view>
     </view>
     <view v-for="(site, index) in sites" :key="index" class="site-card">
-      <view class="site-title">计划点 {{ index + 1 }} <text class="remove" @tap="removeSite(index)">删除</text></view>
+      <view class="site-title">{{ site.siteType === 'LINE' ? (taskContext?.executionMethod === 'DRONE' ? '计划样线' : '走查路线') : '走查点' }} {{ index + 1 }} <text class="remove" @tap="removeSite(index)">删除</text></view>
       <input v-model="site.code" class="input" placeholder="编号，如 P01" maxlength="40" />
       <input v-model="site.name" class="input" placeholder="名称" maxlength="120" />
-      <picker :range="['POINT', 'LINE']" @change="changeSiteType(site, $event)">
+      <picker v-if="taskContext?.executionMethod !== 'DRONE'" :range="['POINT', 'LINE']" @change="changeSiteType(site, $event)">
         <view class="picker">类型：{{ site.siteType === 'POINT' ? '样点' : '样线' }}　点击切换</view>
       </picker>
       <label v-if="site.siteType === 'POINT'" class="check"><switch :checked="site.mustVisit" color="#225d3e" @change="changeMustVisit(site, $event)" />必到样点</label>
@@ -488,5 +512,6 @@ onLoad(async options => {
 
 <style scoped>
 .page{padding:18px 16px 36px;color:#24362d}.title{font-size:24px;font-weight:700}.meta{margin:6px 0 14px;color:#607267;font-size:13px;word-break:break-all}.notice,.hint,.empty{padding:11px 12px;margin:10px 0;background:#edf3ee;border-radius:7px;color:#4b6653;font-size:13px}.section-head{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}.section-title{font-size:17px;font-weight:700}.small-button{margin:0;padding:4px 14px;font-size:13px;background:#e5efe6;color:#225d3e}.site-card{margin:10px 0;padding:13px;background:#fff;border:1px solid #dce6dd;border-radius:9px}.site-title{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px}.remove{font-size:13px;color:#a44037;font-weight:400}.input,.picker,.textarea{box-sizing:border-box;width:100%;min-height:42px;margin:6px 0;padding:10px;border:1px solid #cedbd0;border-radius:6px;background:#fff;font-size:14px}.picker{color:#45624c}.check{display:flex;align-items:center;gap:8px;padding:5px 0}.two-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.textarea{min-height:76px;font-family:monospace;line-height:1.5}.snapshots-title,.drone-title{margin:22px 0 8px}.action{margin:10px 0 0;background:#edf2ee;color:#225d3e}.primary{background:#225d3e;color:white}.hint{background:#fff5df;color:#785c21}.entry-actions,.map-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.map-card{margin:15px 0;padding:13px;background:#fff;border:1px solid #dce6dd;border-radius:9px}.map-title{font-size:16px;font-weight:700}.map-hint,.map-legend{margin:7px 0;color:#617166;font-size:12px;line-height:1.5}.map-canvas{display:block;width:100%;height:420rpx;border:1px solid #d3e0d5;border-radius:7px;touch-action:none}.finish{background:#225d3e;color:white}
+.section-actions{display:flex;gap:8px;flex-wrap:wrap}
 .version-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #e1e9e2;font-size:12px}.version-row text{overflow-wrap:anywhere;word-break:break-all}
 </style>

@@ -16,14 +16,6 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 25MB
-    encoding:
-      charset: UTF-8
-      enabled: true
-      force: true
-  web:
-    resources:
-      # Species photos are served through the knowledge visibility-check endpoint.
-      add-mappings: false
   mvc:
     view:
       prefix: /WEB-INF/jsp/
@@ -33,25 +25,10 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
 senzhi:
-  recognition:
-    enabled: ${SENZHI_RECOGNITION_ENABLED:false}
-  platform:
-    enabled: ${SENZHI_PLATFORM_ENABLED:false}
-  community:
-    enabled: ${SENZHI_COMMUNITY_ENABLED:false}
-  fieldwork:
-    enabled: ${SENZHI_FIELDWORK_ENABLED:false}
-  knowledge:
-    enabled: ${SENZHI_KNOWLEDGE_ENABLED:false}
   storage:
-    local-root: ${SENZHI_STORAGE_ROOT:./runtime/uploads}
-    root: ${SENZHI_STORAGE_ROOT:./runtime/uploads}
+    local-directory: ${FILE_STORAGE_DIR:./runtime/uploads}
   integration:
     image:
       mode: ${IMAGE_MODE:unconfigured}
-      baidu:
-        api-key: ${BAIDU_IMAGE_API_KEY:}
-        secret-key: ${BAIDU_IMAGE_SECRET_KEY:}
     audio:
       mode: ${AUDIO_MODE:unconfigured}
-      base-url: ${AUDIO_API_URL:http://127.0.0.1:8091}

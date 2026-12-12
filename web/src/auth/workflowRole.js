@@ -43,6 +43,6 @@ export function clearWorkflowRole() {
 export function homeForRole(role = workflowRole.value) {
   if (role === roles.manager) return '/manager/ground'
   if (role === roles.worker) return '/field/ground'
-  if (role === roles.admin) return '/manager/overview'
+  if (role === roles.admin) return '/records'
   return '/login'
 }

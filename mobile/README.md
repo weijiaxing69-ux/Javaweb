@@ -1,13 +1,16 @@
-# uni-app 移动源码骨架
+# uni-app 移动端
 
-当前采用 Vue3 HBuilderX 项目格式。package.json 是项目说明，不含 CLI 构建配置，不能在本目录直接 npm run dev。当前没有安装/配置 HBuilderX 编译器、AppID 或构建 APK，也未实机验证。
+这是 Vue 3 的 HBuilderX 源码工程；`package.json` 不含 CLI 构建配置，不能直接在此目录运行 `npm run dev`。
 
-1. 使用支持 uni-app Vue3 的 HBuilderX 导入 mobile。
-2. 在 manifest.json 中申请填写对应 App/小程序 AppID；目前为空。
-3. config/env.js 配置 Java 地址。真机 localhost 指手机，应改为电脑局域网地址。
-4. 电脑后端按需要通过 SERVER_ADDRESS=0.0.0.0 在可信开发网络监听，按实际情况配置网络访问；H5 跨域需开发代理或明确允许来源，生产 HTTPS。
-5. 在 Android App 基座验证，再配置地图、GPS、相机等权限与平台依赖；这些功能尚未实现。
+## 本地联调
 
-Session 登录待实现：H5 用 Cookie；App/小程序必须验证各自会话凭证携带行为，必要时仅在请求层管理后端返回的凭证，退出清理。不能把本地 role/userId 当作权限。
+1. 用支持 uni-app Vue 3 的 HBuilderX 导入 `mobile`，配置对应的小程序 AppID。
+2. 在“现场执行、验收与统计”页设置后端地址。开发者工具可用 `http://127.0.0.1:8080`；真机请填电脑局域网 IP。
+3. 真机联调时用项目脚本 `scripts/dev/Start-Backend.ps1 -Member6Demo -Lan` 启动后端，并确认手机与电脑处于可互访的网络。
+4. 微信小程序正式运行还需要把 API 域名加入小程序服务器域名白名单，并使用 HTTPS。开发者工具的本地调试选项不能代替正式白名单。
 
-六个模块的页面是待开发入口，不能代替任务书要求的全功能移动端、GPS 和两端数据一致性。
+`services/request.js` 在首次请求时调用本地演示身份接口，保存服务端返回的 Session Cookie 和 CSRF Token；写请求统一发送 `Cookie` 与 `X-CSRF-Token`。计划页使用负责人身份，现场执行与架次页使用外业执行身份。身份编号只用于本地演示，正式登录应换成统一身份服务。
+
+计划草稿、计划点、执行批次、定位、到达核验、例外、观察记录、无人机架次及照片/音频附件都连接当前后端。到达距离与范围结果由移动端演示逻辑按计划计算后写入核验表；当前简化 CRUD 后端不负责完整空间校验。
+
+尚未配置 HBuilderX、微信 AppID，也未在微信开发者工具或真机编译运行；需在上述环境完成最后的平台验证。

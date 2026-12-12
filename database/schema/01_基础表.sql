@@ -2,7 +2,7 @@
 
 -- 在一个已创建的空业务库中执行；本脚本不删除数据库、不自动创建账号。
 
--- 50张基础表，外键统一在建表后添加，以处理计划/帖子公开版本等循环引用。
+-- 52张基础表，外键统一在建表后添加，以处理计划/帖子公开版本等循环引用。
 
 SET NAMES utf8mb4;
 
@@ -14,6 +14,8 @@ CREATE TABLE `sys_user` (
   `email` VARCHAR(254) NULL COMMENT '邮箱',
   `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE' COMMENT '账号状态；取值 ACTIVE,DISABLED',
   `auth_version` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '授权版本，变更后旧会话失效',
+  `reset_token_hash` VARCHAR(128) NULL COMMENT '密码重置凭证哈希',
+  `reset_expires_at` DATETIME(3) NULL COMMENT '重置凭证过期时间',
   `deleted_at` DATETIME(3) NULL COMMENT '逻辑删除时间，空表示有效',
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
@@ -326,7 +328,7 @@ CREATE TABLE `file_relation` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_1` (`file_id`, `target_type`, `target_id`, `usage_code`),
   KEY `ix_1` (`target_type`, `target_id`),
-  CONSTRAINT `ck_file_relation_1` CHECK (target_type IN ('EXPERT_APPLICATION','POST_REVISION','ARTICLE','EXPERT_QUESTION','EXPERT_MESSAGE','FLIGHT_RECORD','TASK_SUBMISSION','FIELD_EXECUTION_SITE'))
+  CONSTRAINT `ck_file_relation_1` CHECK (target_type IN ('EXPERT_APPLICATION','POST_REVISION','ARTICLE','EXPERT_QUESTION','EXPERT_MESSAGE','FLIGHT_RECORD','TASK_SUBMISSION'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='业务附件关联';
 
 CREATE TABLE `species_sample` (
@@ -368,6 +370,7 @@ CREATE TABLE `observation` (
   `longitude` DECIMAL(10,7) NULL COMMENT 'WGS84精确经度',
   `latitude` DECIMAL(9,7) NULL COMMENT 'WGS84精确纬度',
   `location_source` VARCHAR(32) NOT NULL COMMENT '位置来源；取值 GPS,SYSTEM,MAP,MANUAL,TEST',
+  `coordinate_system` VARCHAR(16) NOT NULL DEFAULT 'WGS84' COMMENT '入库统一坐标系',
   `public_region` VARCHAR(160) NULL COMMENT '公开行政区或模糊位置',
   `work_area_id` BIGINT UNSIGNED NULL COMMENT '作业区',
   `execution_id` BIGINT UNSIGNED NULL COMMENT '现场执行',
@@ -439,25 +442,12 @@ CREATE TABLE `identify_result` (
   CONSTRAINT `ck_identify_result_1` CHECK (score IS NULL OR (score >= 0 AND score <= 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='识别结果';
 
-CREATE TABLE `sensitive_word` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `word` VARCHAR(100) NOT NULL,
-  `level` VARCHAR(16) NOT NULL DEFAULT 'REVIEW',
-  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
-  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_sensitive_word_word` (`word`),
-  CONSTRAINT `ck_sensitive_word_level` CHECK (`level` IN ('REVIEW', 'BLOCK'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Community moderation words';
-
 CREATE TABLE `post` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `author_id` BIGINT UNSIGNED NOT NULL COMMENT '作者',
   `category` VARCHAR(32) NOT NULL COMMENT 'NOTE/SCIENCE/IDENTIFICATION',
   `observation_id` BIGINT UNSIGNED NULL COMMENT '关联观察',
   `status` VARCHAR(32) NOT NULL DEFAULT 'DRAFT' COMMENT '帖子状态；取值 DRAFT,PENDING,PUBLISHED,RETURNED,OFFLINE',
-  `simhash` BIGINT NULL COMMENT '正文近似重复检测指纹',
   `published_revision_id` BIGINT UNSIGNED NULL COMMENT '当前公开版本',
   `published_at` DATETIME(3) NULL COMMENT '发布时间',
   `deleted_at` DATETIME(3) NULL COMMENT '逻辑删除时间，空表示有效',
@@ -600,15 +590,36 @@ CREATE TABLE `project` (
   CONSTRAINT `ck_project_1` CHECK (status IN ('ACTIVE','ARCHIVED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='调查项目';
 
+CREATE TABLE `project_member` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
+  `project_id` BIGINT UNSIGNED NOT NULL COMMENT '调查项目',
+  `user_id` BIGINT UNSIGNED NOT NULL COMMENT '参与成员',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态；取值 ACTIVE,DISABLED',
+  `joined_at` DATETIME(3) NOT NULL COMMENT '加入项目时间',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_project_member_project_user` (`project_id`, `user_id`),
+  KEY `ix_project_member_user_status` (`user_id`, `status`),
+  CONSTRAINT `ck_project_member_status` CHECK (status IN ('ACTIVE','DISABLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='调查项目参与成员';
+
 CREATE TABLE `work_area` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
   `organization_id` BIGINT UNSIGNED NOT NULL COMMENT '所属单位',
   `manager_id` BIGINT UNSIGNED NOT NULL COMMENT '负责人',
   `name` VARCHAR(160) NOT NULL COMMENT '名称',
   `habitat` TEXT NOT NULL COMMENT '生境',
+  `key_species` TEXT NULL COMMENT '重点动植物',
   `admin_region` VARCHAR(160) NOT NULL COMMENT '行政区',
   `center_longitude` DECIMAL(10,7) NOT NULL COMMENT 'WGS84经度',
   `center_latitude` DECIMAL(9,7) NOT NULL COMMENT 'WGS84纬度',
+  `center_measured_at` DATETIME(3) NULL COMMENT '中心点设备测量时间',
+  `center_accuracy_m` DECIMAL(10,2) NULL COMMENT '中心点定位精度米数',
+  `center_source_reason` VARCHAR(1000) NULL COMMENT '地图、手工或模拟来源说明',
+  `center_source` VARCHAR(32) NOT NULL DEFAULT 'MANUAL' COMMENT '中心点来源；GPS,SYSTEM,MAP,MANUAL,TEST',
+  `boundary_shape` VARCHAR(16) NOT NULL DEFAULT 'POLYGON' COMMENT '边界形状；RECTANGLE,CIRCLE,POLYGON',
+  `boundary_radius_m` DECIMAL(12,2) NULL COMMENT '圆形边界半径（米）',
   `status` VARCHAR(32) NOT NULL DEFAULT 'DRAFT' COMMENT '区域状态；取值 DRAFT,ACTIVE,DISABLED',
   `boundary_version` INT UNSIGNED NOT NULL DEFAULT 1 COMMENT '当前边界版本',
   `boundary` JSON NOT NULL COMMENT 'WGS84 GeoJSON几何',
@@ -618,8 +629,35 @@ CREATE TABLE `work_area` (
   PRIMARY KEY (`id`),
   CONSTRAINT `ck_work_area_1` CHECK (center_longitude BETWEEN -180 AND 180),
   CONSTRAINT `ck_work_area_2` CHECK (center_latitude BETWEEN -90 AND 90),
-  CONSTRAINT `ck_work_area_3` CHECK (status IN ('DRAFT','ACTIVE','DISABLED'))
+  CONSTRAINT `ck_work_area_3` CHECK (status IN ('DRAFT','ACTIVE','DISABLED')),
+  CONSTRAINT `ck_work_area_4` CHECK (center_source IN ('GPS','SYSTEM','MAP','MANUAL','TEST')),
+  CONSTRAINT `ck_work_area_5` CHECK (boundary_shape IN ('RECTANGLE','CIRCLE','POLYGON')),
+  CONSTRAINT `ck_work_area_6` CHECK ((boundary_shape='CIRCLE' AND boundary_radius_m > 0) OR (boundary_shape<>'CIRCLE' AND boundary_radius_m IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='作业区';
+
+CREATE TABLE `work_area_boundary_version` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
+  `work_area_id` BIGINT UNSIGNED NOT NULL COMMENT '作业区',
+  `version_no` INT UNSIGNED NOT NULL COMMENT '不可变边界版本',
+  `center_longitude` DECIMAL(10,7) NOT NULL COMMENT 'WGS84中心经度',
+  `center_latitude` DECIMAL(9,7) NOT NULL COMMENT 'WGS84中心纬度',
+  `measured_at` DATETIME(3) NULL COMMENT '中心点设备测量时间',
+  `accuracy_m` DECIMAL(10,2) NULL COMMENT '定位精度米数',
+  `source_reason` VARCHAR(1000) NULL COMMENT '地图、手工或模拟来源说明',
+  `source` VARCHAR(32) NOT NULL COMMENT '中心点/边界输入来源',
+  `coordinate_system` VARCHAR(16) NOT NULL DEFAULT 'WGS84' COMMENT '保存坐标系',
+  `shape_type` VARCHAR(16) NOT NULL COMMENT 'RECTANGLE,CIRCLE,POLYGON',
+  `radius_m` DECIMAL(12,2) NULL COMMENT '圆形边界半径（米）',
+  `boundary` JSON NOT NULL COMMENT 'WGS84 GeoJSON Polygon快照',
+  `created_by` BIGINT UNSIGNED NOT NULL COMMENT '创建版本的实际操作者',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '版本生成时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_work_area_boundary_version` (`work_area_id`,`version_no`),
+  KEY `ix_work_area_boundary_created` (`work_area_id`,`created_at`),
+  CONSTRAINT `ck_work_area_boundary_version_lon` CHECK (center_longitude BETWEEN -180 AND 180),
+  CONSTRAINT `ck_work_area_boundary_version_lat` CHECK (center_latitude BETWEEN -90 AND 90),
+  CONSTRAINT `ck_work_area_boundary_version_source` CHECK (source IN ('GPS','SYSTEM','MAP','MANUAL','TEST'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='作业区不可变边界版本';
 
 CREATE TABLE `project_work_area` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
@@ -1011,9 +1049,15 @@ ALTER TABLE `project` ADD CONSTRAINT `fk_project_organization_id` FOREIGN KEY (`
 
 ALTER TABLE `project` ADD CONSTRAINT `fk_project_manager_id` FOREIGN KEY (`manager_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
+ALTER TABLE `project_member` ADD CONSTRAINT `fk_project_member_project_id` FOREIGN KEY (`project_id`) REFERENCES `project` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+ALTER TABLE `project_member` ADD CONSTRAINT `fk_project_member_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
+
 ALTER TABLE `work_area` ADD CONSTRAINT `fk_work_area_organization_id` FOREIGN KEY (`organization_id`) REFERENCES `organization` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 ALTER TABLE `work_area` ADD CONSTRAINT `fk_work_area_manager_id` FOREIGN KEY (`manager_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE `work_area_boundary_version` ADD CONSTRAINT `fk_work_area_boundary_version_area_id` FOREIGN KEY (`work_area_id`) REFERENCES `work_area` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE `work_area_boundary_version` ADD CONSTRAINT `fk_work_area_boundary_version_created_by` FOREIGN KEY (`created_by`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 ALTER TABLE `project_work_area` ADD CONSTRAINT `fk_project_work_area_project_id` FOREIGN KEY (`project_id`) REFERENCES `project` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 

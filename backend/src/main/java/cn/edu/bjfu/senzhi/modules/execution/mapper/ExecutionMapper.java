@@ -2,87 +2,60 @@ package cn.edu.bjfu.senzhi.modules.execution.mapper;
 
 import java.util.List;
 import java.util.Map;
-import cn.edu.bjfu.senzhi.modules.execution.entity.ArrivalCheckRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FieldExceptionRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FieldExecutionRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.FlightRecordRecord;
-import cn.edu.bjfu.senzhi.modules.execution.entity.PositionRecordRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface ExecutionMapper {
-    Long selectActiveExecutionId(@Param("taskId") Long taskId, @Param("planId") Long planId);
+    List<Map<String, Object>> selectAll(@Param("table") String table);
 
-    Long selectLatestExecutionId(@Param("taskId") Long taskId, @Param("planId") Long planId);
+    Map<String, Object> selectById(@Param("table") String table, @Param("id") long id);
 
-    Long selectExecutionStartedBy(@Param("executionId") Long executionId);
+    int insert(@Param("table") String table,
+               @Param("fields") List<Map<String, Object>> fields,
+               @Param("data") Map<String, Object> data);
 
-    int insertExecution(FieldExecutionRecord execution);
+    int update(@Param("table") String table, @Param("id") long id,
+               @Param("fields") List<Map<String, Object>> fields,
+               @Param("data") Map<String, Object> data);
 
-    List<FlightRecordRecord> selectFlightsByTaskId(@Param("taskId") Long taskId);
+    int delete(@Param("table") String table, @Param("id") long id);
 
-    Map<String, Object> selectFlightOwner(@Param("taskId") Long taskId, @Param("flightId") Long flightId);
+    Map<String, Object> selectExecutionForTask(@Param("taskId") long taskId, @Param("executionId") long executionId);
 
-    Map<String, Object> selectSubmissionOwner(@Param("taskId") Long taskId, @Param("submissionId") Long submissionId);
+    Map<String, Object> selectSiteForPlan(@Param("planId") long planId, @Param("siteId") long siteId);
 
-    Map<String, Object> selectSiteMediaOwner(@Param("taskId") Long taskId, @Param("siteId") Long siteId);
+    Map<String, Object> selectLatestPositionForSite(@Param("executionId") long executionId, @Param("siteId") long siteId);
 
-    List<Map<String, Object>> selectTaskMedia(@Param("taskId") Long taskId);
+    int insertObservation(@Param("data") Map<String, Object> data);
 
-    List<Map<String, Object>> selectFlightMedia(@Param("taskId") Long taskId, @Param("flightId") Long flightId);
+    Map<String, Object> selectObservationById(@Param("id") long id);
 
-    int countTaskMedia(@Param("taskId") Long taskId, @Param("fileId") Long fileId);
+    Map<String, Object> selectObservationContext(@Param("id") long id);
 
-    int insertFlightRecord(FlightRecordRecord flight);
+    List<Map<String, Object>> selectObservationsForExecution(@Param("executionId") long executionId);
 
-    int insertPosition(PositionRecordRecord position);
+    List<Map<String, Object>> selectObservationMedia(@Param("observationId") long observationId);
 
-    PositionRecordRecord selectPositionByIdAndExecution(@Param("positionId") Long positionId,
-                                                        @Param("executionId") Long executionId);
+    Map<String, Object> selectFlightForTask(@Param("taskId") long taskId, @Param("flightId") long flightId);
 
-    int insertArrivalCheck(ArrivalCheckRecord check);
+    int insertFileRecord(@Param("data") Map<String, Object> data);
 
-    List<ArrivalCheckRecord> selectLatestArrivalChecksByExecutionId(@Param("executionId") Long executionId);
+    Map<String, Object> selectSampleBySha256(@Param("sha256") String sha256);
 
-    int insertFieldException(FieldExceptionRecord exception);
+    int insertSpeciesSample(@Param("data") Map<String, Object> data);
 
-    List<FieldExceptionRecord> selectExceptionsByExecutionId(@Param("executionId") Long executionId);
+    int insertObservationSample(@Param("observationId") long observationId, @Param("sampleId") long sampleId);
 
-    FieldExceptionRecord selectExceptionByIdAndExecution(@Param("exceptionId") Long exceptionId,
-                                                         @Param("executionId") Long executionId);
+    int insertFileRelation(@Param("fileId") long fileId, @Param("targetType") String targetType,
+                           @Param("targetId") long targetId, @Param("usageCode") String usageCode);
 
-    int updateExceptionReview(@Param("exceptionId") Long exceptionId,
-                              @Param("executionId") Long executionId,
-                              @Param("reviewerId") Long reviewerId,
-                              @Param("status") String status,
-                              @Param("reviewNote") String reviewNote,
-                              @Param("reviewedAt") java.time.LocalDateTime reviewedAt);
+    Map<String, Object> selectFileRecord(@Param("fileId") long fileId);
 
-    // —— 成果提交与验收 ——
+    List<Map<String, Object>> selectFlightMedia(@Param("flightId") long flightId);
 
-    int countSubmissionsByExecution(@Param("executionId") Long executionId);
+    Map<String, Object> selectObservationForUpdate(@Param("observationId") long observationId,
+                                                   @Param("userId") long userId);
 
-    int insertSubmission(@Param("executionId") Long executionId,
-                         @Param("submittedBy") Long submittedBy,
-                         @Param("submissionNo") int submissionNo,
-                         @Param("summary") String summary,
-                         @Param("resultSnapshot") String resultSnapshot,
-                         @Param("status") String status);
-
-    List<Map<String, Object>> selectSubmissionsByTaskId(@Param("taskId") Long taskId);
-
-    Map<String, Object> latestSubmissionByTaskId(@Param("taskId") Long taskId);
-
-    int updateSubmissionStatus(@Param("id") Long id, @Param("status") String status);
-
-    int insertAcceptance(@Param("submissionId") Long submissionId,
-                         @Param("reviewerId") Long reviewerId,
-                         @Param("decision") String decision,
-                         @Param("opinion") String opinion,
-                         @Param("checkSnapshot") String checkSnapshot);
-
-    Map<String, Object> latestAcceptanceByTaskId(@Param("taskId") Long taskId);
-
-    int closeExecution(@Param("executionId") Long executionId, @Param("summary") String summary);
+    int updateObservation(@Param("data") Map<String, Object> data);
 }
