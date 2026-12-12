@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.locationtech.jts.geom.Geometry;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("fieldworkPlanSpatialValidator")
 public class PlanSpatialValidator {
     private final GeoJsonGeometryParser parser;
 

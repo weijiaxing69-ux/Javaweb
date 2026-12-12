@@ -24,6 +24,7 @@ public interface FieldworkMapper {
     int update(@Param("table") String table, @Param("id") long id, @Param("row") Map<String,Object> row);
     Map<String,Object> user(long id);
     Map<String,Object> userByName(String username);
+    Map<String,Object> selectActor(@Param("identity") String identity);
     List<String> roles(long id);
     Map<String,Object> lockTask(long id);
     Long publishedPlan(@Param("taskId") long taskId,@Param("planId") long planId);

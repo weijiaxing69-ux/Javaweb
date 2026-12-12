@@ -88,19 +88,6 @@ public class ExecutionController {
         return ApiResponse.ok(service.uploadObservationMedia(taskId, observationId, files));
     }
 
-    @GetMapping("/api/execution/tasks/{taskId}/flights/{flightId}/media")
-    public ApiResponse<List<Map<String, Object>>> flightMedia(@PathVariable long taskId,
-                                                               @PathVariable long flightId) {
-        return ApiResponse.ok(service.listFlightMedia(taskId, flightId));
-    }
-
-    @PostMapping("/api/execution/tasks/{taskId}/flights/{flightId}/media")
-    public ApiResponse<List<Map<String, Object>>> uploadFlightMedia(@PathVariable long taskId,
-                                                                    @PathVariable long flightId,
-                                                                    @RequestParam("files") MultipartFile[] files) {
-        return ApiResponse.ok(service.uploadFlightMedia(taskId, flightId, files));
-    }
-
     @GetMapping("/api/execution/media/{fileId}/content")
     public ResponseEntity<Resource> fileContent(@PathVariable long fileId) throws Exception {
         Map<String, Object> file = service.fileContent(fileId);

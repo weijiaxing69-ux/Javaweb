@@ -8,7 +8,7 @@ import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.Polygon;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("fieldworkGeoJsonGeometryParser")
 public class GeoJsonGeometryParser {
     private final GeometryFactory factory = new GeometryFactory();
 

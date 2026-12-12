@@ -302,4 +302,254 @@
     SET ended_at = NOW(3), summary = #{summary}
     WHERE id = #{executionId} AND ended_at IS NULL
   </update>
+
+  <!-- 演示环境使用的基础记录 CRUD；表名和字段名已在 Service 中限制。 -->
+  <select id="selectAll" resultType="map">
+    SELECT * FROM ${table} ORDER BY id DESC
+  </select>
+
+  <select id="selectById" resultType="map">
+    SELECT * FROM ${table} WHERE id = #{id}
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO ${table}
+    <foreach collection="fields" item="field" separator="," open="(" close=")">
+      `${field.name}`
+    </foreach>
+    VALUES
+    <foreach collection="fields" item="field" separator="," open="(" close=")">
+      #{field.value}
+    </foreach>
+  </insert>
+
+  <update id="update">
+    UPDATE ${table}
+    SET
+    <foreach collection="fields" item="field" separator=",">
+      `${field.name}` = #{field.value}
+    </foreach>
+    WHERE id = #{id}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM ${table} WHERE id = #{id}
+  </delete>
+
+  <!-- 当前执行批次下的现场观察记录和附件。 -->
+  <select id="selectObservationsForExecution" resultType="map">
+    SELECT id,
+           recorder_id AS recorderId,
+           organization_id AS organizationId,
+           provisional_name AS provisionalName,
+           observed_at AS observedAt,
+           habitat,
+           quantity,
+           description,
+           longitude,
+           latitude,
+           location_source AS locationSource,
+           work_area_id AS workAreaId,
+           execution_id AS executionId,
+           site_id AS siteId,
+           status,
+           created_at AS createdAt
+    FROM observation
+    WHERE execution_id = #{executionId} AND deleted_at IS NULL
+    ORDER BY id DESC
+  </select>
+
+  <select id="selectObservationMedia" resultType="map">
+    SELECT ss.id AS sampleId,
+           f.id AS fileId,
+           f.original_name AS originalName,
+           f.mime_type AS mimeType,
+           f.size_bytes AS sizeBytes,
+           ss.media_type AS mediaType,
+           ss.created_at AS createdAt,
+           CONCAT('/api/execution/media/', f.id, '/content') AS contentUrl
+    FROM observation_sample os
+    INNER JOIN species_sample ss ON ss.id = os.sample_id
+    INNER JOIN file_record f ON f.id = ss.file_id
+    WHERE os.observation_id = #{observationId}
+      AND ss.deleted_at IS NULL
+      AND f.deleted_at IS NULL
+    ORDER BY ss.id
+  </select>
+
+  <select id="selectSiteForPlan" resultType="map">
+    SELECT id, plan_id AS planId, site_type AS siteType
+    FROM plan_site
+    WHERE plan_id = #{planId} AND id = #{siteId}
+  </select>
+
+  <select id="selectLatestPositionForSite" resultType="map">
+    SELECT pr.id,
+           pr.raw_longitude AS longitude,
+           pr.raw_latitude AS latitude,
+           pr.source,
+           pr.accuracy_m AS accuracyM,
+           pr.measured_at AS measuredAt
+    FROM arrival_check ac
+    INNER JOIN position_record pr ON pr.id = ac.position_id
+    WHERE ac.execution_id = #{executionId} AND ac.site_id = #{siteId}
+    ORDER BY ac.id DESC
+    LIMIT 1
+  </select>
+
+  <insert id="insertObservation" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO observation
+      (recorder_id, organization_id, provisional_name, observed_at,
+       habitat, quantity, description, longitude, latitude, location_source,
+       work_area_id, execution_id, site_id, visibility, status)
+    VALUES
+      (#{data.recorder_id}, #{data.organization_id}, #{data.provisional_name}, #{data.observed_at},
+       #{data.habitat}, #{data.quantity}, #{data.description}, #{data.longitude}, #{data.latitude},
+       #{data.location_source}, #{data.work_area_id}, #{data.execution_id}, #{data.site_id},
+       'PRIVATE', 'DRAFT')
+  </insert>
+
+  <select id="selectObservationForUpdate" resultType="map">
+    SELECT id,
+           execution_id AS executionId,
+           site_id AS siteId,
+           status
+    FROM observation
+    WHERE id = #{observationId}
+      AND recorder_id = #{userId}
+      AND deleted_at IS NULL
+    FOR UPDATE
+  </select>
+
+  <update id="updateObservation">
+    UPDATE observation
+    SET organization_id = #{data.organization_id},
+        provisional_name = #{data.provisional_name},
+        observed_at = #{data.observed_at},
+        habitat = #{data.habitat},
+        quantity = #{data.quantity},
+        description = #{data.description},
+        longitude = #{data.longitude},
+        latitude = #{data.latitude},
+        location_source = #{data.location_source},
+        work_area_id = #{data.work_area_id}
+    WHERE id = #{data.id}
+      AND recorder_id = #{data.recorder_id}
+      AND status = 'DRAFT'
+      AND deleted_at IS NULL
+  </update>
+
+  <select id="selectObservationById" resultType="map">
+    SELECT id,
+           recorder_id AS recorderId,
+           organization_id AS organizationId,
+           provisional_name AS provisionalName,
+           observed_at AS observedAt,
+           habitat,
+           quantity,
+           description,
+           longitude,
+           latitude,
+           location_source AS locationSource,
+           work_area_id AS workAreaId,
+           execution_id AS executionId,
+           site_id AS siteId,
+           status,
+           created_at AS createdAt
+    FROM observation
+    WHERE id = #{observationId} AND deleted_at IS NULL
+  </select>
+
+  <select id="selectObservationContext" resultType="map">
+    SELECT e.task_id AS taskId,
+           o.organization_id AS organizationId,
+           o.work_area_id AS workAreaId
+    FROM observation o
+    INNER JOIN field_execution e ON e.id = o.execution_id
+    WHERE o.id = #{observationId} AND o.deleted_at IS NULL
+  </select>
+
+  <select id="selectFlightForTask" resultType="map">
+    SELECT f.id AS flightId,
+           f.operator_id AS operatorId,
+           p.organization_id AS organizationId,
+           t.work_area_id AS workAreaId
+    FROM flight_record f
+    INNER JOIN field_execution e ON e.id = f.execution_id
+    INNER JOIN field_task t ON t.id = e.task_id
+    INNER JOIN project p ON p.id = t.project_id
+    WHERE e.task_id = #{taskId}
+      AND f.id = #{flightId}
+      AND t.deleted_at IS NULL
+      AND p.deleted_at IS NULL
+  </select>
+
+  <select id="selectFileRecord" resultType="map">
+    SELECT id,
+           original_name AS originalName,
+           storage_key AS storageKey,
+           mime_type AS mimeType,
+           size_bytes AS sizeBytes
+    FROM file_record
+    WHERE id = #{fileId} AND deleted_at IS NULL
+  </select>
+
+  <select id="selectExecutionForTask" resultType="map">
+    SELECT e.id,
+           e.task_id AS taskId,
+           e.plan_id AS planId,
+           p.organization_id AS organizationId,
+           t.work_area_id AS workAreaId
+    FROM field_execution e
+    INNER JOIN field_task t ON t.id = e.task_id
+    INNER JOIN project p ON p.id = t.project_id
+    WHERE e.task_id = #{taskId}
+      AND e.id = #{executionId}
+      AND t.deleted_at IS NULL
+      AND p.deleted_at IS NULL
+  </select>
+
+  <select id="selectSampleBySha256" resultType="map">
+    SELECT ss.id AS sampleId,
+           f.id AS fileId,
+           ss.organization_id AS organizationId,
+           ss.work_area_id AS workAreaId,
+           f.original_name AS originalName,
+           f.mime_type AS mimeType,
+           ss.media_type AS mediaType,
+           f.size_bytes AS sizeBytes
+    FROM species_sample ss
+    INNER JOIN file_record f ON f.id = ss.file_id
+    WHERE ss.content_sha256 = #{sha256}
+      AND ss.deleted_at IS NULL
+      AND f.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <insert id="insertObservationSample">
+    INSERT IGNORE INTO observation_sample (observation_id, sample_id)
+    VALUES (#{observationId}, #{sampleId})
+  </insert>
+
+  <insert id="insertFileRelation">
+    INSERT IGNORE INTO file_relation (file_id, target_type, target_id, usage_code)
+    VALUES (#{fileId}, #{targetType}, #{targetId}, #{usageCode})
+  </insert>
+
+  <insert id="insertFileRecord" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO file_record
+      (uploaded_by, original_name, storage_key, mime_type, size_bytes, sha256)
+    VALUES
+      (#{data.uploaded_by}, #{data.original_name}, #{data.storage_key},
+       #{data.mime_type}, #{data.size_bytes}, #{data.sha256})
+  </insert>
+
+  <insert id="insertSpeciesSample" useGeneratedKeys="true" keyProperty="data.id" keyColumn="id">
+    INSERT INTO species_sample
+      (file_id, content_sha256, media_type, source_observation_id,
+       organization_id, work_area_id, created_by, collected_at)
+    VALUES
+      (#{data.file_id}, #{data.content_sha256}, #{data.media_type}, #{data.source_observation_id},
+       #{data.organization_id}, #{data.work_area_id}, #{data.created_by}, #{data.collected_at})
+  </insert>
 </mapper>
