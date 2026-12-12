@@ -1,0 +1,315 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "生知平台 - 身份与专家认证接口",
+    "version": "1.0.0",
+    "description": "成员1身份模块接口。登录使用 Servlet HttpSession，后续请求需要携带 JSESSIONID。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "tags": [
+    {
+      "name": "身份认证"
+    },
+    {
+      "name": "管理员专家审核"
+    }
+  ],
+  "paths": {
+    "/api/identity/auth/register": {
+      "post": {
+        "tags": ["身份认证"],
+        "summary": "注册账号",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/RegisterRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "注册成功"},
+          "400": {"description": "参数错误或账号已存在"}
+        }
+      }
+    },
+    "/api/identity/auth/login": {
+      "post": {
+        "tags": ["身份认证"],
+        "summary": "登录并建立 Session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/LoginRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "登录成功，响应会写入 JSESSIONID"},
+          "400": {"description": "账号或密码错误"}
+        }
+      }
+    },
+    "/api/identity/auth/me": {
+      "get": {
+        "tags": ["身份认证"],
+        "summary": "查询当前登录用户",
+        "responses": {
+          "200": {"description": "当前用户信息"},
+          "401": {"description": "未登录或 Session 已失效"}
+        }
+      },
+      "put": {
+        "tags": ["身份认证"],
+        "summary": "修改当前用户个人资料",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateProfileRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "资料已更新"},
+          "400": {"description": "邮箱已被使用或参数错误"},
+          "401": {"description": "未登录"}
+        }
+      }
+    },
+    "/api/identity/auth/me/password": {
+      "put": {
+        "tags": ["身份认证"],
+        "summary": "修改当前用户密码",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChangePasswordRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "密码已更新，当前 Session 被销毁"},
+          "400": {"description": "原密码错误或新密码不符合规则"},
+          "401": {"description": "未登录"}
+        }
+      }
+    },
+    "/api/identity/auth/logout": {
+      "post": {
+        "tags": ["身份认证"],
+        "summary": "退出登录",
+        "responses": {
+          "200": {"description": "Session 已销毁"}
+        }
+      }
+    },
+    "/api/identity/auth/expert-applications": {
+      "post": {
+        "tags": ["身份认证"],
+        "summary": "提交专家认证申请",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ExpertApplicationRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "申请已提交，状态为 PENDING"},
+          "401": {"description": "未登录"},
+          "409": {"description": "已有待审核申请"}
+        }
+      }
+    },
+    "/api/identity/auth/expert-applications/me": {
+      "get": {
+        "tags": ["身份认证"],
+        "summary": "查询自己的最新专家申请",
+        "responses": {
+          "200": {"description": "申请和审核状态"},
+          "401": {"description": "未登录"}
+        }
+      }
+    },
+    "/api/identity/auth/expert-profile/me": {
+      "get": {
+        "tags": ["身份认证"],
+        "summary": "查询自己的专家资料",
+        "responses": {
+          "200": {"description": "审核通过后的专家资料"},
+          "401": {"description": "未登录"},
+          "403": {"description": "没有 EXPERT 角色"},
+          "404": {"description": "尚无专家资料"}
+        }
+      }
+    },
+    "/api/identity/admin/expert-applications/pending": {
+      "get": {
+        "tags": ["管理员专家审核"],
+        "summary": "查询待审核专家申请",
+        "responses": {
+          "200": {"description": "待审核申请列表"},
+          "401": {"description": "未登录"},
+          "403": {"description": "不是系统管理员"}
+        }
+      }
+    },
+    "/api/identity/admin/expert-applications/{applicationId}/review": {
+      "post": {
+        "tags": ["管理员专家审核"],
+        "summary": "审核专家申请",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ExpertApplicationReviewRequest"}
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "审核成功"},
+          "401": {"description": "未登录"},
+          "403": {"description": "不是系统管理员"},
+          "409": {"description": "申请已被其他管理员处理"}
+        }
+      }
+    },
+    "/api/identity/admin/users": {
+      "get": {
+        "tags": ["管理员账号管理"],
+        "summary": "查询用户账号及角色列表",
+        "responses": {
+          "200": {"description": "用户列表"},
+          "401": {"description": "未登录"},
+          "403": {"description": "不是系统管理员"}
+        }
+      }
+    },
+    "/api/identity/admin/users/{userId}/status": {
+      "patch": {
+        "tags": ["管理员账号管理"],
+        "summary": "启用或禁用账号",
+        "parameters": [{"name": "userId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateUserStatusRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "状态已更新；已有 Session 通过 auth_version 失效"},
+          "401": {"description": "未登录"},
+          "403": {"description": "无权管理此账号"},
+          "404": {"description": "用户不存在"}
+        }
+      }
+    },
+    "/api/identity/admin/users/{userId}/roles": {
+      "put": {
+        "tags": ["管理员账号管理"],
+        "summary": "授予用户角色",
+        "parameters": [{"name": "userId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GrantRoleRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "角色已授予"},
+          "401": {"description": "未登录"},
+          "403": {"description": "无权授予该角色"},
+          "404": {"description": "用户或角色不存在"}
+        }
+      }
+    },
+    "/api/identity/admin/users/{userId}/roles/{roleCode}": {
+      "delete": {
+        "tags": ["管理员账号管理"],
+        "summary": "撤销用户角色",
+        "parameters": [
+          {"name": "userId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "roleCode", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "角色已撤销"},
+          "400": {"description": "角色不可撤销或用户没有该角色"},
+          "401": {"description": "未登录"},
+          "403": {"description": "无权撤销该角色"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["username", "password", "displayName"],
+        "properties": {
+          "username": {"type": "string", "example": "user1"},
+          "password": {"type": "string", "format": "password", "example": "123456"},
+          "displayName": {"type": "string", "example": "普通用户"},
+          "email": {"type": "string", "format": "email", "example": "user1@example.com"}
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": {"type": "string", "example": "user1"},
+          "password": {"type": "string", "format": "password", "example": "123456"}
+        }
+      },
+      "ExpertApplicationRequest": {
+        "type": "object",
+        "required": ["direction"],
+        "properties": {
+          "direction": {"type": "string", "example": "鸟类识别"},
+          "biography": {"type": "string", "example": "具有相关研究经验"}
+        }
+      },
+      "ExpertApplicationReviewRequest": {
+        "type": "object",
+        "required": ["decision"],
+        "properties": {
+          "decision": {"type": "string", "enum": ["APPROVED", "RETURNED", "REJECTED"]},
+          "reviewNote": {"type": "string", "example": "资料审核通过"}
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "required": ["displayName"],
+        "properties": {
+          "displayName": {"type": "string", "maxLength": 80, "example": "张三"},
+          "email": {"type": "string", "format": "email", "nullable": true, "example": "user1@example.com"}
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": ["oldPassword", "newPassword"],
+        "properties": {
+          "oldPassword": {"type": "string", "format": "password"},
+          "newPassword": {"type": "string", "format": "password", "minLength": 8, "maxLength": 64}
+        }
+      },
+      "UpdateUserStatusRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {"type": "string", "enum": ["ACTIVE", "DISABLED"]}
+        }
+      },
+      "GrantRoleRequest": {
+        "type": "object",
+        "required": ["roleCode"],
+        "properties": {
+          "roleCode": {"type": "string", "example": "EXPERT"}
+        }
+      }
+    }
+  }
+}

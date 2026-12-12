@@ -83,11 +83,11 @@ watch(method, load)
     <section class="welcome-banner"><div><span class="eyebrow light-eyebrow">计划负责人工作台</span><h1>{{ methodLabel }}计划</h1><p>管理本模块的计划草稿、计划点和已发布版本。</p></div><div class="banner-emblem">{{ method === 'DRONE' ? '飞' : '野' }}</div></section>
 
     <section class="surface-card task-id-entry">
-      <div><span class="eyebrow">新建计划草稿</span><h2>输入任务 ID</h2><p>任务基础信息和分派由任务管理模块维护；输入已有任务 ID 后，在下一页选择作业区并编制计划。</p></div>
-      <form @submit.prevent="openInputTask"><label>任务 ID<input v-model.trim="taskIdInput" type="number" min="1" placeholder="例如 9001" required /></label><button class="primary-button" type="submit">开始编制计划 →</button></form>
+      <div><span class="eyebrow">计划编制</span><h2>从已有任务开始</h2><p>输入任务编号后，选择作业区并设置计划点、巡查路线和现场材料要求。</p></div>
+      <form @submit.prevent="openInputTask"><label>任务编号<input v-model.trim="taskIdInput" type="number" min="1" placeholder="输入任务编号" required /></label><button class="primary-button" type="submit">开始编制计划 →</button></form>
     </section>
 
-    <header class="task-list-heading"><div><span class="eyebrow">执行表 task_plan</span><h2>已有任务计划 <span>{{ tasks.length }}</span></h2></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新' }}</button></header>
+    <header class="task-list-heading"><div><span class="eyebrow">计划进度</span><h2>已有任务计划 <span>{{ tasks.length }}</span></h2></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新' }}</button></header>
     <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
     <div v-if="loading && !plans.length" class="surface-card task-list-empty"><strong>正在读取计划记录…</strong></div>
     <div v-else-if="tasks.length" class="task-card-grid">
@@ -99,7 +99,7 @@ watch(method, load)
         <div class="task-card-actions"><button class="primary-button" @click="openPlan(task.taskId)">{{ task.draft ? '继续编辑草稿' : task.publishedCount ? '查看版本 / 新建修订' : '开始编制' }}</button><RouterLink v-if="task.publishedCount" :to="`/manager/tasks/${task.taskId}/acceptance`">查看验收</RouterLink><RouterLink :to="{ path: '/manager/overview', query: { taskId: task.taskId } }">执行概览</RouterLink></div>
       </article>
     </div>
-    <section v-else class="surface-card task-list-empty"><span class="empty-illustration">▤</span><h3>当前类型还没有计划记录</h3><p>输入已有任务 ID 开始编制；新草稿会保存到 task_plan 和 plan_site。</p></section>
+    <section v-else class="surface-card task-list-empty"><span class="empty-illustration">▤</span><h3>当前类型还没有计划记录</h3><p>输入任务编号开始编制。保存后的草稿和发布版本会显示在这里。</p></section>
   </div>
 </template>
 

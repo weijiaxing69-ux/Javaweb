@@ -22,10 +22,10 @@ function openPlan() {
 <template>
   <main class="scope-page page-stack">
     <section class="scope-card surface-card">
-      <span class="eyebrow">计划与执行模块范围</span>
+      <span class="eyebrow">计划编制</span>
       <h1>从已有任务开始编制计划</h1>
-      <p>当前后端只包含计划、点位、定位核验、例外、提交、验收、无人机架次和执行概览九张表，没有任务创建、项目分派或执行人员目录接口。</p>
-      <form @submit.prevent="openPlan"><label>任务管理模块提供的任务 ID<input v-model.trim="taskId" type="number" min="1" required placeholder="输入已有任务 ID" /></label><button class="primary-button">继续编制计划 →</button></form>
+      <p>先从任务管理页面取得已发布任务编号，再回到这里设置作业范围、计划点或巡查样线。</p>
+      <form @submit.prevent="openPlan"><label>任务编号<input v-model.trim="taskId" type="number" min="1" required placeholder="输入已有任务编号" /></label><button class="primary-button">继续编制计划 →</button></form>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
       <RouterLink to="/manager/ground" class="back-link">返回负责人工作台</RouterLink>
     </section>

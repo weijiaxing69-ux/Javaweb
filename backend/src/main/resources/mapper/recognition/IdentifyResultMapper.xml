@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.recognition.mapper.IdentifyResultMapper">
+    <resultMap id="resultMap" type="cn.edu.bjfu.senzhi.modules.recognition.entity.IdentifyResult">
+        <id property="id" column="id"/>
+        <result property="taskId" column="task_id"/>
+        <result property="speciesId" column="species_id"/>
+        <result property="candidateName" column="candidate_name"/>
+        <result property="score" column="score"/>
+        <result property="rankNo" column="rank_no"/>
+        <result property="individualCode" column="individual_code"/>
+        <result property="targetCount" column="target_count"/>
+        <result property="annotation" column="annotation"/>
+        <result property="rawResult" column="raw_result"/>
+    </resultMap>
+
+    <insert id="insert"
+            parameterType="cn.edu.bjfu.senzhi.modules.recognition.entity.IdentifyResult">
+        INSERT INTO identify_result (
+            task_id, species_id, candidate_name, score, rank_no,
+            individual_code, target_count, annotation, raw_result
+        ) VALUES (
+            #{taskId}, #{speciesId}, #{candidateName}, #{score}, #{rankNo},
+            #{individualCode}, #{targetCount},
+            CASE WHEN #{annotation} IS NULL THEN NULL ELSE CAST(#{annotation} AS JSON) END,
+            CASE WHEN #{rawResult} IS NULL THEN NULL ELSE CAST(#{rawResult} AS JSON) END
+        )
+    </insert>
+
+    <select id="findByTaskId" resultMap="resultMap">
+        SELECT id, task_id, species_id, candidate_name, score, rank_no,
+               individual_code, target_count, annotation, raw_result
+        FROM identify_result
+        WHERE task_id = #{taskId}
+        ORDER BY rank_no ASC
+    </select>
+</mapper>

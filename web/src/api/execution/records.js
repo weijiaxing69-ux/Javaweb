@@ -1,6 +1,6 @@
 import { request } from '../http.js'
 
-// 通用记录接口：table 使用后端允许的表名，data 是一行字段对象。
+// 通用记录接口由平台成员6的 ExecutionController 提供。
 const recordsPath = '/api/execution/records'
 // 后端 SELECT * 返回字段名可能按 mapper 配置变成驼峰；页面统一使用数据库的 snake_case。
 function normalizeRecord(row) {

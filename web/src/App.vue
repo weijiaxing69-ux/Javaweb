@@ -1,66 +1,157 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { clearWorkflowRole, workflowRole, homeForRole, roles } from './auth/workflowRole.js'
-import { endSession } from './api/identity/session.js'
+import NotificationBell from './components/common/NotificationBell.vue'
+import { authState, clearCurrentUser } from './state/auth.js'
+import { logout } from './api/identity/auth.js'
+import { PUBLIC_NAV, USER_MENU, displayRole, workbenchEntry } from './config/navigation.js'
 
-const route = useRoute()
 const router = useRouter()
-const isLogin = computed(() => route.path === '/login')
-const manager = computed(() => workflowRole.value === roles.manager)
-const admin = computed(() => workflowRole.value === roles.admin)
-const roleTitle = computed(() => manager.value ? '单位管理员' : admin.value ? '平台管理员' : '外业执行人员')
-const navItems = computed(() => manager.value
-  ? [
-      { label: '地面计划', to: '/manager/ground', icon: '◎' },
-      { label: '无人机计划', to: '/manager/drone', icon: '⌁' },
-      { label: '执行概览', to: '/manager/overview', icon: '◫' },
-      { label: '执行数据表', to: '/records', icon: '▦' }
-    ]
-  : admin.value
-    ? [{ label: '执行数据表', to: '/records', icon: '▦' }]
-    : [
-        { label: '地面执行', to: '/field/ground', icon: '◎' },
-        { label: '无人机执行', to: '/field/drone', icon: '⌁' },
-        { label: '执行数据表', to: '/records', icon: '▦' }
-      ])
+const route = useRoute()
+const signingOut = ref(false)
+const accountError = ref('')
+const menuOpen = ref(false)
+const userMenu = ref(null)
+
+const user = computed(() => authState.user)
+const isGuest = computed(() => !authState.user)
+const userName = computed(() => user.value?.displayName || user.value?.username || '平台用户')
+const userRole = computed(() => displayRole(user.value))
+const workbench = computed(() => workbenchEntry(user.value))
+/** 工作台内部使用自己的侧边栏，全局导航在那一层隐藏，避免两套导航打架。 */
+const inWorkbench = computed(() => route.path.startsWith('/workbench'))
+/** 登录、注册等全屏页不渲染全局导航。 */
+const barePage = computed(() => ['/login', '/register', '/forgot-password', '/forbidden'].includes(route.path))
+
+function isActive(to) {
+  if (to === '/') return route.path === '/'
+  if (to === '/knowledge') return route.path.startsWith('/knowledge')
+  if (to === '/zhidao') return route.path.startsWith('/knowledge/chat')
+  if (to === '/community') return route.path.startsWith('/community') && !route.path.includes('expert-questions')
+  if (to === '/expert-questions') return route.path.includes('expert-questions')
+  if (to === '/fieldwork') return route.path.startsWith('/fieldwork')
+  return route.path.startsWith(to)
+}
+
+function closeMenu() {
+  menuOpen.value = false
+}
+
+function onDocumentClick(event) {
+  if (userMenu.value && !userMenu.value.contains(event.target)) closeMenu()
+}
+
+function onKeydown(event) {
+  if (event.key === 'Escape') closeMenu()
+}
 
 async function signOut() {
-  try { await endSession() } catch { /* 会话过期时也清理浏览器里的演示身份 */ }
-  clearWorkflowRole()
-  router.push('/login')
+  if (signingOut.value) return
+  signingOut.value = true
+  accountError.value = ''
+  closeMenu()
+  try {
+    await logout()
+    clearCurrentUser()
+    await router.replace('/')
+  } catch (error) {
+    if (error.status === 401) {
+      clearCurrentUser()
+      await router.replace('/')
+    } else accountError.value = error.message
+  } finally {
+    signingOut.value = false
+  }
 }
+
+watch(() => route.fullPath, closeMenu)
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onKeydown)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
-  <RouterView v-if="isLogin" />
-  <div v-else class="app-shell">
-    <aside class="app-sidebar">
-      <RouterLink class="brand-lockup" :to="homeForRole()">
-        <span class="brand-mark">森</span>
-        <span><strong>森知</strong><small>野外调查协作平台</small></span>
-      </RouterLink>
-      <div class="workspace-label">数据工作台</div>
-      <nav class="side-nav" aria-label="执行数据管理">
-        <RouterLink v-for="item in navItems" :key="item.to" :to="item.to" class="side-link">
-          <span class="nav-icon">{{ item.icon }}</span><span>{{ item.label }}</span>
-        </RouterLink>
-      </nav>
-      <div class="sidebar-spacer" />
-      <div class="sidebar-profile">
-        <div class="avatar">{{ admin ? '管' : manager ? '负' : '外' }}</div>
-        <div class="profile-copy"><strong>{{ roleTitle }}</strong></div>
-        <button class="icon-button" type="button" title="切换角色" aria-label="切换角色" @click="signOut">↗</button>
-      </div>
-    </aside>
+  <template v-if="barePage">
+    <RouterView />
+  </template>
 
-    <div class="app-main-column">
-      <header class="topbar">
-        <div class="breadcrumb"><span>森知平台</span><i>/</i><strong>{{ route.meta.title || '任务执行' }}</strong></div>
-        <div class="topbar-right"><span class="role-pill">{{ roleTitle }}</span></div>
-      </header>
-      <main class="app-content"><RouterView /></main>
-      <footer class="app-footer">森知野外调查协作平台 <span>·</span> 执行数据基础 CRUD 演示</footer>
-    </div>
-  </div>
+  <template v-else-if="inWorkbench">
+    <RouterView />
+  </template>
+
+  <template v-else>
+    <header class="site-header">
+      <RouterLink class="site-brand" to="/" aria-label="森知平台首页">
+        <span class="site-brand-mark">森</span>
+        <span class="site-brand-copy"><strong>森知</strong><small>野生动植物识别与知识服务平台</small></span>
+      </RouterLink>
+
+      <nav class="site-nav" aria-label="主导航">
+        <RouterLink
+          v-for="item in PUBLIC_NAV"
+          :key="item.key"
+          :to="item.to"
+          class="site-nav-link"
+          :class="{ 'is-active': isActive(item.to) }"
+        >{{ item.label }}</RouterLink>
+        <RouterLink
+          v-if="workbench"
+          :to="workbench.to"
+          class="site-nav-link site-nav-workbench"
+        >{{ workbench.label }}</RouterLink>
+      </nav>
+
+      <div class="site-actions">
+        <template v-if="isGuest">
+          <span class="site-guest">游客</span>
+          <RouterLink class="site-link" :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+          <RouterLink class="site-btn" to="/register">注册</RouterLink>
+        </template>
+        <template v-else>
+          <NotificationBell />
+          <div ref="userMenu" class="user-menu">
+            <button
+              type="button"
+              class="user-trigger"
+              :aria-expanded="menuOpen"
+              aria-haspopup="menu"
+              @click.stop="menuOpen = !menuOpen"
+            >
+              <span class="user-avatar">{{ userName.slice(0, 1) }}</span>
+              <span class="user-copy">
+                <strong>{{ userName }}</strong>
+                <small>{{ userRole }}</small>
+              </span>
+              <span class="user-caret" aria-hidden="true">⌄</span>
+            </button>
+
+            <div v-if="menuOpen" class="user-dropdown" role="menu">
+              <RouterLink v-for="item in USER_MENU" :key="item.key" :to="item.to" class="user-dropdown-item" role="menuitem">
+                {{ item.label }}
+              </RouterLink>
+              <span class="user-dropdown-sep" aria-hidden="true" />
+              <button type="button" class="user-dropdown-item is-danger" role="menuitem" :disabled="signingOut" @click="signOut">
+                {{ signingOut ? '退出中…' : '退出系统' }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </header>
+
+    <p v-if="accountError" class="shell-error" role="alert">{{ accountError }}</p>
+
+    <main class="site-main">
+      <RouterView />
+    </main>
+
+    <footer class="site-footer">
+      <span>森知 · 野生动植物识别与知识服务平台</span>
+    </footer>
+  </template>
 </template>

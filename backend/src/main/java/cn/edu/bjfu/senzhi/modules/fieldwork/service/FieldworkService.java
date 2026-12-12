@@ -1,527 +1,343 @@
 package cn.edu.bjfu.senzhi.modules.fieldwork.service;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.util.stream.Collectors;
-
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.AddMemberRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.BulkMemberStatusRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.CreateOrganizationRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.MemberStatusRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.SaveProjectRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.dto.SaveWorkAreaRequest;
-import cn.edu.bjfu.senzhi.modules.fieldwork.mapper.FieldworkMapper;
-import cn.edu.bjfu.senzhi.integration.map.CoordinateTransform;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
+import cn.edu.bjfu.senzhi.modules.fieldwork.mapper.*;
+import cn.edu.bjfu.senzhi.modules.fieldwork.service.FieldworkIdentity.Actor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import cn.edu.bjfu.senzhi.common.audit.OperationAuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@Profile("local & member6-demo")
+@ConditionalOnProperty(name="senzhi.fieldwork.enabled",havingValue="true")
 public class FieldworkService {
-    private static final ZoneId DATABASE_ZONE = ZoneId.of("Asia/Shanghai");
-    private final FieldworkMapper mapper;
-    private final HttpServletRequest request;
-    private final ObjectMapper objectMapper;
-    private final PlanSpatialValidator spatialValidator;
-    private final GeoJsonGeometryParser geometryParser;
-
-    public FieldworkService(FieldworkMapper mapper, HttpServletRequest request, ObjectMapper objectMapper,
-                            PlanSpatialValidator spatialValidator, GeoJsonGeometryParser geometryParser) {
-        this.mapper = mapper;
-        this.request = request;
-        this.objectMapper = objectMapper;
-        this.spatialValidator = spatialValidator;
-        this.geometryParser = geometryParser;
+    public static final Map<String,String> RESOURCES=Map.of("organizations","organization","members","org_member","projects","project","project-work-areas","project_work_area","work-areas","work_area","subareas","subarea","tasks","field_task","assignments","task_assignee");
+    private final FieldworkMapper db;
+    private final ObjectMapper json;
+    private final BoundaryService boundaries;
+    private final TransactionTemplate transactions;
+    private final OperationAuditService auditService;
+    public FieldworkService(FieldworkMapper db,ObjectMapper json,BoundaryService boundaries,TransactionTemplate transactions,OperationAuditService auditService) {
+        this.db=db;this.json=json;this.boundaries=boundaries;this.transactions=transactions;this.auditService=auditService;
     }
-
-    public Map<String, Object> context() {
-        Actor actor = actor();
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("userId", actor.userId());
-        result.put("displayName", actor.displayName());
-        result.put("roleCode", actor.roleCode());
-        if (actor.systemAdmin()) {
-            result.put("organizationId", null);
-            result.put("organizationName", "平台管理");
-        } else {
-            Map<String, Object> organization = mapper.selectManagerOrganization(actor.userId());
-            if (organization == null) throw forbidden("当前账号未被授权为有效单位管理员。");
-            Map<String, Object> overview = mapper.selectOrganizationOverview(number(organization.get("organizationId")));
-            if (overview == null) throw forbidden("当前账号所属单位已停用。");
-            result.putAll(overview);
+    public String table(String resource) {
+        String table=RESOURCES.get(resource);
+        if(table==null) throw new FieldworkException(404,"资源不存在");
+        return table;
+    }
+    public Map<String,Object> readiness() {
+        db.count("organization","1=0",Map.of());
+        return Map.of("database","UP","module","fieldwork");
+    }
+    public static long id(Object value) {
+        try { long n=Long.parseLong(String.valueOf(value)); if(n<1) throw new NumberFormatException(); return n; }
+        catch(Exception ex) { throw FieldworkException.bad("业务编号必须为正整数"); }
+    }
+    static boolean soft(String table) { return FieldworkSql.COLUMNS.get(table).contains("deleted_at"); }
+    Map<String,Object> raw(String table,long id) {
+        List<Map<String,Object>> rows=db.select(table,"id=#{args.id}"+(soft(table)?" AND deleted_at IS NULL":""),Map.of("id",id),1,0);
+        if(rows.isEmpty()) throw new FieldworkException(404,"记录不存在或已删除");
+        return rows.get(0);
+    }
+    long org(String table,Map<String,Object> row) {
+        return switch(table) {
+            case "organization" -> id(row.get("id"));
+            case "org_member","project","work_area" -> id(row.get("organization_id"));
+            case "subarea" -> org("work_area",raw("work_area",id(row.get("work_area_id"))));
+            case "project_work_area","field_task" -> org("project",raw("project",id(row.get("project_id"))));
+            case "task_assignee" -> org("field_task",raw("field_task",id(row.get("task_id"))));
+            default -> throw FieldworkException.bad("未知资源");
+        };
+    }
+    public void read(Actor actor,String table,Map<String,Object> row) {
+        if(!actor.canRead(org(table,row))) throw new FieldworkException(403,"无权访问其他单位的数据");
+        if(table.equals("task_assignee"))read(actor,"field_task",raw("field_task",id(row.get("task_id"))));
+        if(table.equals("field_task")&&!actor.canManage(org(table,row))&&db.count("task_assignee","task_id=#{args.task} AND user_id=#{args.user}",Map.of("task",row.get("id"),"user",actor.id()))==0)throw new FieldworkException(403,"任务未分派给当前账号");
+    }
+    void manage(Actor actor,String table,Map<String,Object> row) {
+        if(!actor.canManage(org(table,row))) throw new FieldworkException(403,"仅本单位管理者可执行此操作");
+        if(table.equals("organization") && !actor.admin()) throw new FieldworkException(403,"单位资料由系统管理员维护");
+    }
+    public Map<String,Object> detail(Actor actor,String resource,long id) {
+        String table=table(resource); var row=raw(table,id); read(actor,table,row); return present(actor,table,row);
+    }
+    private String scope(Actor actor,String table) {
+        if(actor.admin()) return "1=1";
+        if(actor.organizations().isEmpty()) return "1=0";
+        String orgs=actor.organizations().stream().map(String::valueOf).reduce((a,b)->a+","+b).orElse("0");
+        return switch(table) {
+            case "organization" -> "id IN ("+orgs+")";
+            case "org_member","project","work_area" -> "organization_id IN ("+orgs+")";
+            case "subarea" -> "work_area_id IN (SELECT id FROM work_area WHERE organization_id IN ("+orgs+") AND deleted_at IS NULL)";
+            case "field_task","project_work_area" -> "project_id IN (SELECT id FROM project WHERE organization_id IN ("+orgs+") AND deleted_at IS NULL)";
+            case "task_assignee" -> "task_id IN (SELECT t.id FROM field_task t JOIN project p ON p.id=t.project_id WHERE p.organization_id IN ("+orgs+") AND t.deleted_at IS NULL AND p.deleted_at IS NULL)";
+            default -> "1=0";
+        };
+    }
+    public Map<String,Object> list(Actor actor,String resource,Map<String,String> query) {
+        String table=table(resource); int page=integer(query.getOrDefault("page","1"),1,1000000),size=integer(query.getOrDefault("pageSize","20"),1,100);
+        String where=scope(actor,table)+(soft(table)?" AND deleted_at IS NULL":"");
+        Map<String,Object> args=new HashMap<>();
+        if(table.equals("field_task")&&!actor.admin()) {
+            String managed=actor.managedOrganizations().stream().map(String::valueOf).reduce((a,b)->a+","+b).orElse("0");
+            where+=" AND (project_id IN (SELECT id FROM project WHERE organization_id IN ("+managed+")) OR id IN (SELECT task_id FROM task_assignee WHERE user_id=#{args.self}))";args.put("self",actor.id());
         }
-        return result;
-    }
-
-    public List<Map<String, Object>> demoManagerIdentities() {
-        List<Map<String, Object>> choices = new ArrayList<>();
-        for (String username : List.of("member6-demo", "member6-sample-manager-b", "member6-sample-manager-c")) {
-            Map<String, Object> user = mapper.selectActor(username);
-            if (user == null || !Set.of(String.valueOf(user.get("roleCodes")).split(",")).contains("ORG_MANAGER")) continue;
-            Map<String, Object> organization = mapper.selectManagerOrganization(number(user.get("userId")));
-            if (organization == null) continue;
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("identity", username);
-            item.put("displayName", user.get("displayName"));
-            item.put("organizationName", organization.get("organizationName"));
-            choices.add(item);
+        if(table.equals("task_assignee")&&!actor.admin()) {
+            String managed=actor.managedOrganizations().stream().map(String::valueOf).reduce((a,b)->a+","+b).orElse("0");
+            where+=" AND (task_id IN (SELECT t.id FROM field_task t JOIN project p ON p.id=t.project_id WHERE p.organization_id IN ("+managed+")) OR task_id IN (SELECT own.task_id FROM (SELECT task_id,user_id FROM task_assignee) own WHERE own.user_id=#{args.self}))";args.put("self",actor.id());
         }
-        return choices;
-    }
-
-    public List<Map<String, Object>> organizations() {
-        actorAdmin();
-        return mapper.selectOrganizations();
-    }
-
-    public List<Map<String, Object>> managerCandidates() {
-        actorAdmin();
-        return mapper.selectManagerCandidates().stream()
-                .filter(user -> mapper.countActiveMembership(number(user.get("userId"))) == 0)
-                .toList();
-    }
-
-    @Transactional
-    public Map<String, Object> createOrganization(CreateOrganizationRequest input) {
-        Actor actor = actorAdmin();
-        String name = requiredText(input.name(), "请输入单位名称。", 160);
-        long managerId = input.managerUserId();
-        requireManagerRole(managerId);
-        if (mapper.countActiveMembership(managerId) > 0) {
-            throw conflict("该负责人已属于其他单位，请选择尚未授权的单位管理员。");
+        for(String field:List.of("organization_id","project_id","work_area_id","task_id","user_id")) {
+            String key=camel(field);
+            if(query.containsKey(key)&&!query.get(key).isBlank() && FieldworkSql.COLUMNS.get(table).contains(field)) { where+=" AND `"+field+"`=#{args."+key+"}"; args.put(key,id(query.get(key))); }
         }
-        mapper.insertOrganization(name, clean(input.description()), actor.userId());
-        long organizationId = mapper.selectLastInsertId();
-        mapper.insertOrganizationManager(organizationId, managerId);
-        return Map.of("organizationId", organizationId);
-    }
-
-    @Transactional
-    public void authorizeManager(long organizationId, long managerId) {
-        actorAdmin();
-        requireOrganization(organizationId);
-        requireManagerRole(managerId);
-        if (mapper.countActiveMembership(managerId) > 0
-                && mapper.countMemberInOrganization(organizationId, managerId) == 0) {
-            throw conflict("该负责人已属于其他单位，不能跨单位重复授权。");
+        if(query.containsKey("status") && !query.get("status").isBlank() && FieldworkSql.COLUMNS.get(table).contains("status")) { where+=" AND status=#{args.status}"; args.put("status",query.get("status")); }
+        if(table.equals("field_task") && query.containsKey("method") && !query.get("method").isBlank()) {
+            String method=query.get("method").trim().toUpperCase(Locale.ROOT);
+            if(!Set.of("GROUND","DRONE").contains(method)) throw FieldworkException.bad("执行方式只能是 GROUND 或 DRONE");
+            where+=" AND method=#{args.method}"; args.put("method",method);
         }
-        mapper.insertOrganizationManager(organizationId, managerId);
-    }
-
-    public List<Map<String, Object>> members() {
-        Actor actor = actorManager();
-        return mapper.selectMembers(actor.organizationId());
-    }
-
-    public List<Map<String, Object>> memberCandidates() {
-        Actor actor = actorManager();
-        return mapper.selectMemberCandidates(actor.organizationId());
-    }
-
-    @Transactional
-    public void addMember(AddMemberRequest input) {
-        Actor actor = actorManager();
-        long userId = input.userId();
-        if (mapper.countWorkerCandidate(userId) != 1) throw badRequest("请选择已注册的外业执行人员。");
-        if (mapper.countActiveMembership(userId) > 0) throw conflict("该人员已加入其他单位。");
-        mapper.insertOrganizationMember(actor.organizationId(), userId, "WORKER");
-    }
-
-    @Transactional
-    public void updateMemberStatus(long userId, MemberStatusRequest input) {
-        Actor actor = actorManager();
-        String status = normalizedStatus(input.status());
-        if (mapper.updateMemberStatus(actor.organizationId(), userId, status) != 1) {
-            throw notFound("未找到本单位的可维护外业成员。");
+        if(query.containsKey("keyword")&&!query.get("keyword").isBlank()) {
+            if(FieldworkSql.COLUMNS.get(table).contains("name")) { where+=" AND (name LIKE #{args.keyword}"+(table.equals("field_task")?" OR task_no LIKE #{args.keyword}":"")+")";args.put("keyword","%"+query.get("keyword")+"%"); }
+            else if(table.equals("org_member")) { where+=" AND user_id IN (SELECT id FROM sys_user WHERE display_name LIKE #{args.keyword} OR username LIKE #{args.keyword})"; args.put("keyword","%"+query.get("keyword")+"%"); }
         }
-    }
-
-    @Transactional
-    public void updateMemberStatuses(BulkMemberStatusRequest input) {
-        Actor actor = actorManager();
-        String status = normalizedStatus(input.status());
-        List<Long> ids = unique(input.userIds());
-        List<Long> eligible = mapper.selectOrganizationMemberIds(actor.organizationId(), ids);
-        if (eligible.size() != ids.size()) throw badRequest("所选成员中包含其他单位或无权维护的账号，请刷新列表。");
-        for (Long userId : ids) mapper.updateMemberStatus(actor.organizationId(), userId, status);
-    }
-
-    public List<Map<String, Object>> projects() {
-        Actor actor = actorManager();
-        return mapper.selectProjects(actor.organizationId());
-    }
-
-    public Map<String, Object> project(long projectId) {
-        return projects().stream().filter(item -> number(item.get("projectId")) == projectId)
-                .findFirst().orElseThrow(() -> notFound("没有找到本单位内的调查项目。"));
-    }
-
-    public Map<String, Object> workAreas(int page, int pageSize, String query) {
-        Actor actor = actorManager();
-        int safePage = Math.max(1, page);
-        int safeSize = Math.max(1, Math.min(100, pageSize));
-        String search = clean(query);
-        int total = mapper.countWorkAreas(actor.organizationId(), search);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("items", mapper.selectWorkAreasPage(actor.organizationId(), search, (safePage - 1) * safeSize, safeSize));
-        result.put("total", total);
-        result.put("page", safePage);
-        result.put("pageSize", safeSize);
-        return result;
-    }
-
-    public Map<String, Object> workArea(long workAreaId) {
-        Actor actor = actorManager();
-        Map<String, Object> result = mapper.selectWorkArea(workAreaId, actor.organizationId());
-        if (result == null) throw notFound("没有找到本单位的作业区。");
-        return result;
-    }
-
-    public List<Map<String, Object>> workAreaVersions(long workAreaId) {
-        Actor actor = actorManager();
-        requireWorkArea(workAreaId, actor.organizationId());
-        return mapper.selectWorkAreaVersions(workAreaId, actor.organizationId());
-    }
-
-    public Map<String, Object> workAreaOptions() {
-        Actor actor = actorManager();
-        Map<String, Object> options = new LinkedHashMap<>();
-        options.put("managers", mapper.selectMembers(actor.organizationId()).stream()
-                .filter(member -> "MANAGER".equals(member.get("duty")) && "ACTIVE".equals(member.get("status"))).toList());
-        return options;
-    }
-
-    @Transactional
-    public Map<String, Object> saveWorkArea(SaveWorkAreaRequest input) {
-        Actor actor = actorManager();
-        String name = requiredText(input.name(), "请输入作业区名称。", 160);
-        String habitat = requiredText(input.habitat(), "请填写作业区生境。", 4000);
-        String adminRegion = requiredText(input.adminRegion(), "请填写行政区划。", 160);
-        String shapeType = input.shapeType() == null ? "POLYGON" : input.shapeType();
-        String source = input.source() == null ? "MANUAL" : input.source();
-        String coordinateSystem = input.coordinateSystem() == null ? "WGS84" : input.coordinateSystem();
-        if (("GPS".equals(source) || "SYSTEM".equals(source))
-                && (input.measuredAt() == null || input.accuracyM() == null)) {
-            throw badRequest("设备定位必须同时保存定位时间和精度米数。");
-        }
-        String sourceReason = clean(input.sourceReason());
-        if (("MAP".equals(source) || "MANUAL".equals(source) || "TEST".equals(source))
-                && (sourceReason == null || sourceReason.isBlank())) {
-            throw badRequest("地图选点、手工输入或测试模拟中心点必须填写来源说明。");
-        }
-        if (input.measuredAt() != null && input.measuredAt().isAfter(OffsetDateTime.now().plusMinutes(5))) {
-            throw badRequest("定位时间不能晚于当前时间超过5分钟。");
-        }
-        java.time.LocalDateTime measuredAt = input.measuredAt() == null ? null
-                : input.measuredAt().atZoneSameInstant(DATABASE_ZONE).toLocalDateTime().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-        JsonNode normalizedBoundary;
-        java.math.BigDecimal centerLongitude;
-        java.math.BigDecimal centerLatitude;
-        try {
-            normalizedBoundary = CoordinateTransform.geometryToWgs84(input.boundary(), coordinateSystem, objectMapper);
-            double[] center = CoordinateTransform.toWgs84(input.centerLongitude().doubleValue(),
-                    input.centerLatitude().doubleValue(), coordinateSystem);
-            centerLongitude = java.math.BigDecimal.valueOf(center[0]).setScale(7, java.math.RoundingMode.HALF_UP);
-            centerLatitude = java.math.BigDecimal.valueOf(center[1]).setScale(7, java.math.RoundingMode.HALF_UP);
-        } catch (RuntimeException exception) {
-            throw badRequest("无法识别坐标系或坐标内容，请使用WGS84、GCJ-02或BD-09坐标。");
-        }
-        if ("CIRCLE".equals(shapeType) && input.radiusM() == null) throw badRequest("圆形边界必须填写半径（米）。");
-        if (!"CIRCLE".equals(shapeType) && input.radiusM() != null) throw badRequest("只有圆形边界需要填写半径。");
-        validateWorkAreaBoundary(normalizedBoundary, centerLongitude, centerLatitude);
-        long managerId = input.managerUserId() == null ? actor.userId() : input.managerUserId();
-        if (mapper.countManagerInOrganization(actor.organizationId(), managerId) != 1) {
-            throw badRequest("作业区负责人必须是本单位有效管理员。");
-        }
-        String boundaryJson = writeGeometry(normalizedBoundary);
-        long workAreaId;
-        int version;
-        boolean newVersion;
-        Map<String, Object> old = null;
-        if (input.workAreaId() == null) {
-            mapper.insertWorkArea(actor.organizationId(), managerId, name, habitat, clean(input.keySpecies()), adminRegion,
-                    centerLongitude, centerLatitude, measuredAt, input.accuracyM(), sourceReason, source, shapeType, input.radiusM(), boundaryJson);
-            workAreaId = mapper.selectLastInsertId();
-            version = 1;
-            newVersion = true;
-        } else {
-            workAreaId = input.workAreaId();
-            old = requireWorkArea(workAreaId, actor.organizationId());
-            JsonNode oldBoundary = readGeometry(String.valueOf(old.get("boundaryJson")));
-            newVersion = !oldBoundary.equals(normalizedBoundary)
-                    || decimal(old.get("centerLongitude")).compareTo(centerLongitude) != 0
-                    || decimal(old.get("centerLatitude")).compareTo(centerLatitude) != 0
-                    || !shapeType.equals(old.get("shapeType"))
-                    || !sameDecimal(old.get("radiusM"), input.radiusM())
-                    || !source.equals(old.get("centerSource"))
-                    || !java.util.Objects.equals(sourceReason, old.get("sourceReason"))
-                    || !sameDecimal(old.get("accuracyM"), input.accuracyM())
-                    || !sameMeasuredAt(old.get("measuredAt"), measuredAt);
-            version = Math.toIntExact(number(old.get("boundaryVersion"))) + (newVersion ? 1 : 0);
-            mapper.updateWorkArea(actor.organizationId(), workAreaId, managerId, name, habitat,
-                    clean(input.keySpecies()), adminRegion, centerLongitude, centerLatitude, measuredAt, input.accuracyM(),
-                    sourceReason, source, shapeType, input.radiusM(), version, boundaryJson);
-        }
-        if (newVersion) {
-            mapper.insertWorkAreaBoundaryVersion(workAreaId, version, centerLongitude, centerLatitude, measuredAt,
-                    input.accuracyM(), sourceReason, source, shapeType, input.radiusM(), boundaryJson, actor.userId());
-        }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("workAreaId", workAreaId);
-        result.put("boundaryVersion", version);
-        result.put("boundaryChanged", newVersion);
-        return result;
-    }
-
-    @Transactional
-    public void updateWorkAreaStatus(long workAreaId, String rawStatus) {
-        Actor actor = actorManager();
-        String status = normalizedWorkAreaStatus(rawStatus);
-        requireWorkArea(workAreaId, actor.organizationId());
-        if (mapper.updateWorkAreaStatus(actor.organizationId(), workAreaId, status) != 1) {
-            throw notFound("没有找到本单位可维护的作业区。");
-        }
-    }
-
-    @Transactional
-    public void updateWorkAreaStatuses(List<Long> workAreaIds, String rawStatus) {
-        Actor actor = actorManager();
-        String status = normalizedWorkAreaStatus(rawStatus);
-        List<Long> ids = unique(workAreaIds);
-        List<Long> eligible = mapper.selectOrganizationWorkAreaIdsIncludingDisabled(actor.organizationId(), ids);
-        if (eligible.size() != ids.size()) throw badRequest("所选区域中包含其他单位或无权维护的作业区。");
-        for (Long id : ids) mapper.updateWorkAreaStatus(actor.organizationId(), id, status);
-    }
-
-    @Transactional
-    public void deleteWorkAreas(List<Long> workAreaIds) {
-        Actor actor = actorManager();
-        List<Long> ids = unique(workAreaIds);
-        List<Long> eligible = mapper.selectOrganizationWorkAreaIdsIncludingDisabled(actor.organizationId(), ids);
-        if (eligible.size() != ids.size()) throw badRequest("所选区域中包含其他单位或无权维护的作业区。");
-        for (Long id : ids) {
-            if (mapper.countWorkAreaHistory(id) > 0) {
-                throw conflict("作业区已有任务、现场记录或分区，不能删除；请将其停用以保留历史证据。");
-            }
-            if (mapper.countProjectWorkAreaLinks(id) > 0) {
-                throw conflict("作业区仍关联调查项目，请先调整项目区域后再删除。");
+        if("assigned".equals(query.get("scope"))&&table.equals("field_task")) { where+=" AND id IN (SELECT task_id FROM task_assignee WHERE user_id=#{args.actor})";args.put("actor",actor.id()); }
+        long total=db.count(table,where,args); int validPage=(int)Math.min(page,Math.max(1,(total+size-1)/size));
+        var rows=db.select(table,where,args,size,(validPage-1)*size);
+        List<Map<String,Object>> items=new ArrayList<>(rows.stream().map(row->present(actor,table,row)).toList());
+        // 成员列表补充账号与姓名，避免前端只显示用户编号。
+        if("org_member".equals(table)&&!items.isEmpty()) {
+            List<Long> userIds=items.stream().map(item->id(item.get("userId"))).distinct().toList();
+            Map<Long,Map<String,Object>> users=new HashMap<>();
+            for(var user:db.usersByIds(userIds)) users.put(id(user.get("id")),user);
+            for(var item:items) {
+                var user=users.get(id(item.get("userId")));
+                if(user!=null){item.put("userName",user.get("display_name"));item.put("username",user.get("username"));}
             }
         }
-        for (Long id : ids) mapper.softDeleteWorkArea(actor.organizationId(), id);
+        return Map.of("items",items,"total",total,"page",validPage,"pageSize",size);
     }
-
-    private Map<String, Object> requireWorkArea(long workAreaId, long organizationId) {
-        Map<String, Object> area = mapper.selectWorkArea(workAreaId, organizationId);
-        if (area == null) throw notFound("没有找到本单位的作业区。");
-        return area;
+    int integer(String v,int min,int max) { try { int i=Integer.parseInt(v);if(i<min||i>max)throw new NumberFormatException();return i; }catch(Exception ex){throw FieldworkException.bad("分页参数超出范围");} }
+    /**
+     * 用户候选列表。
+     *
+     * <p>addableOnly=true 时只返回尚未加入任何单位的账号，供“添加成员”使用；
+     * 其他场景（项目负责人、任务负责人）需要能选到本单位已有成员，因此默认返回
+     * 本单位成员 + 未加入单位的账号（系统管理员不受单位限制）。</p>
+     */
+    public List<Map<String,Object>> users(Actor actor,String keyword,boolean addableOnly) {
+        return db.users(keyword,actor.admin(),actor.organizations(),addableOnly).stream().map(this::output).toList();
     }
-
-    private void validateWorkAreaBoundary(JsonNode boundary, java.math.BigDecimal longitude, java.math.BigDecimal latitude) {
-        if (boundary == null || !boundary.isObject() || !"Polygon".equals(boundary.path("type").asText())) {
-            throw badRequest("作业区边界必须是WGS84 Polygon。");
+    @Transactional
+    public Map<String,Object> save(Actor actor,String resource,Long recordId,Map<String,Object> body) {
+        String table=table(resource);
+        if(table.equals("task_assignee")) throw FieldworkException.bad("请使用任务分派动作");
+        // Parent locks serialize sibling changes; all protected rows are read with
+        // locking reads, so REPEATABLE READ cannot reuse a pre-lock snapshot.
+        if(Set.of("subarea","org_member").contains(table)) {
+            String parentKey=table.equals("subarea")?"work_area_id":"organization_id";
+            Object parent=recordId==null?body.get(camel(parentKey)):raw(table,recordId).get(parentKey);
+            var lockedParent=db.lock(table.equals("subarea")?"work_area":"organization",id(parent));
+            if(lockedParent==null||lockedParent.get("deleted_at")!=null)throw new FieldworkException(404,"所属单位或区域不存在");
         }
-        JsonNode rings = boundary.path("coordinates");
-        if (!rings.isArray() || rings.size() != 1) throw badRequest("作业区边界暂不支持内部孔洞。");
-        try {
-            if (!spatialValidator.isValidBoundary(boundary)) throw badRequest("作业区边界无效、面积为零或存在自相交。");
-            JsonNode center = objectMapper.createObjectNode().put("type", "Point")
-                    .set("coordinates", objectMapper.createArrayNode().add(longitude).add(latitude));
-            if (!geometryParser.parseBoundary(boundary).covers(geometryParser.parsePlanGeometry(center))) {
-                throw badRequest("作业区中心点必须位于边界内。");
+        Map<String,Object> before=recordId==null?null:db.lock(table,recordId);
+        if(recordId!=null) {
+            if(before==null||before.get("deleted_at")!=null)throw new FieldworkException(404,"记录不存在或已删除");
+            manage(actor,table,before);
+        }
+        Map<String,Object> values=new LinkedHashMap<>();
+        Set<String> ignored=Set.of("boundaryVersion","confirmOverlap","workAreaIds");
+        for(var entry:body.entrySet()) {
+            if(ignored.contains(entry.getKey())) continue;
+            String key=snake(entry.getKey());
+            if(!FieldworkSql.COLUMNS.get(table).contains(key)||Set.of("deleted_at","created_by","current_plan_id","boundary_version").contains(key) || (table.equals("field_task")&&key.equals("status"))) throw FieldworkException.bad("不允许修改字段："+entry.getKey());
+            Object value=entry.getValue();
+            if(value instanceof String s) { value=s.trim(); if(s.length()>20000)throw FieldworkException.bad("字段过长"); if(s.isBlank())value=null; }
+            if(key.endsWith("_id") && value!=null) value=id(value);
+            if(Set.of("starts_at","ends_at","joined_at").contains(key)&&value!=null) value=time(value);
+            if(key.equals("boundary")&&value!=null) { boundaries.geometry(value);value=encode(value); }
+            values.put(key,value);
+        }
+        Map<String,Object> row=new LinkedHashMap<>();if(before!=null)row.putAll(before);row.putAll(values);
+        if(before==null) defaults(table,row,values,actor);
+        // 作业区中心点由边界自动推导，避免手工填写与边界不一致。
+        if("work_area".equals(table)&&row.get("boundary")!=null) {
+            double[] center=boundaries.center(row.get("boundary"));
+            java.math.BigDecimal longitude=java.math.BigDecimal.valueOf(center[0]).setScale(7,java.math.RoundingMode.HALF_UP);
+            java.math.BigDecimal latitude=java.math.BigDecimal.valueOf(center[1]).setScale(7,java.math.RoundingMode.HALF_UP);
+            row.put("center_longitude",longitude); row.put("center_latitude",latitude);
+            values.put("center_longitude",longitude); values.put("center_latitude",latitude);
+        }
+        validate(actor,table,row,before,body);
+        if(before==null) {
+            db.insert(table,values);recordId=id(values.get("id"));values.remove("id");row.put("id",recordId);
+        } else if(!values.isEmpty()) db.update(table,recordId,values);
+        if(table.equals("work_area")||table.equals("subarea")) {
+            if(before!=null&&values.containsKey("boundary")) {
+                int version=((Number)before.get("boundary_version")).intValue()+1;
+                db.update(table,recordId,Map.of("boundary_version",version));row.put("boundary_version",version);
             }
-        } catch (ResponseStatusException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw badRequest("边界坐标格式无效，请检查经度、纬度和闭合顶点。");
         }
-    }
-
-    private String writeGeometry(JsonNode geometry) {
-        try { return objectMapper.writeValueAsString(geometry); }
-        catch (JsonProcessingException exception) { throw badRequest("边界无法编码，请重新绘制。"); }
-    }
-
-    private JsonNode readGeometry(String json) {
-        try { return objectMapper.readTree(json); }
-        catch (JsonProcessingException exception) { throw badRequest("现有边界数据不可读取，请联系管理员。"); }
-    }
-
-    private static java.math.BigDecimal decimal(Object value) {
-        return value instanceof java.math.BigDecimal number ? number : new java.math.BigDecimal(String.valueOf(value));
-    }
-
-    private static boolean sameDecimal(Object left, java.math.BigDecimal right) {
-        if (left == null || right == null) return left == null && right == null;
-        return decimal(left).compareTo(right) == 0;
-    }
-
-    private static boolean sameMeasuredAt(Object left, java.time.LocalDateTime right) {
-        if (left == null || right == null) return left == null && right == null;
-        java.time.LocalDateTime timestamp = left instanceof java.sql.Timestamp value ? value.toLocalDateTime()
-                : left instanceof java.time.LocalDateTime value ? value
-                : java.time.LocalDateTime.parse(String.valueOf(left).replace(' ', 'T'));
-        return timestamp.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).equals(right);
-    }
-
-    public Map<String, Object> projectOptions() {
-        Actor actor = actorManager();
-        List<Map<String, Object>> members = mapper.selectMembers(actor.organizationId());
-        Map<String, Object> options = new LinkedHashMap<>();
-        options.put("managers", members.stream().filter(member -> "MANAGER".equals(member.get("duty"))
-                && "ACTIVE".equals(member.get("status"))).toList());
-        options.put("members", members.stream().filter(member -> "WORKER".equals(member.get("duty"))
-                && "ACTIVE".equals(member.get("status"))).toList());
-        options.put("workAreas", mapper.selectWorkAreas(actor.organizationId()));
-        return options;
-    }
-
-    public List<Map<String, Object>> projectMembers() {
-        Actor actor = actorManager();
-        return mapper.selectMembers(actor.organizationId()).stream()
-                .filter(member -> "WORKER".equals(member.get("duty")) && "ACTIVE".equals(member.get("status")))
-                .toList();
-    }
-
-    @Transactional
-    public Map<String, Object> saveProject(SaveProjectRequest input) {
-        Actor actor = actorManager();
-        long organizationId = actor.organizationId();
-        String name = requiredText(input.name(), "请输入项目名称。", 180);
-        long managerId = input.managerUserId();
-        if (mapper.countManagerInOrganization(organizationId, managerId) != 1) {
-            throw badRequest("项目负责人必须是本单位已授权的单位管理员。");
+        if(table.equals("org_member")) {
+            if("ACTIVE".equals(row.get("status"))) db.grantWorkerRole(id(row.get("user_id")),actor.id());
+            db.bumpAuthVersion(id(row.get("user_id")));
         }
-
-        List<Long> memberIds = unique(input.memberUserIds());
-        if (!memberIds.isEmpty()) {
-            List<Long> validMembers = mapper.selectOrganizationWorkerIds(organizationId, memberIds);
-            if (validMembers.size() != memberIds.size()) throw badRequest("项目参与人员必须是本单位有效外业成员。");
+        if(table.equals("project")&&body.containsKey("workAreaIds")) setAreas(actor,recordId,body.get("workAreaIds"),row);
+        audit(actor,table,recordId,before,row,before==null?"CREATE":"UPDATE","资料维护");
+        return present(actor,table,raw(table,recordId));
+    }
+    void defaults(String table,Map<String,Object> row,Map<String,Object> values,Actor actor) {
+        Map<String,Object> defaults=new HashMap<>();
+        if(FieldworkSql.COLUMNS.get(table).contains("status")) defaults.put("status",Set.of("work_area","field_task").contains(table)?"DRAFT":"ACTIVE");
+        if(table.equals("organization"))defaults.put("created_by",actor.id());
+        if(table.equals("org_member"))defaults.put("joined_at",LocalDateTime.now());
+        if(table.equals("field_task"))defaults.put("priority","NORMAL");
+        if(table.equals("work_area")||table.equals("subarea"))defaults.put("boundary_version",1);
+        defaults.forEach((k,v)->{if(!row.containsKey(k)){row.put(k,v);values.put(k,v);}});
+    }
+    void required(Map<String,Object> row,String fields) {
+        for(String key:fields.split(" ")) if(row.get(key)==null||row.get(key).toString().isBlank()) throw FieldworkException.bad("缺少必填字段："+camel(key));
+    }
+    void validate(Actor actor,String table,Map<String,Object> row,Map<String,Object> before,Map<String,Object> body) {
+        if(table.equals("organization")) {if(!actor.admin())throw new FieldworkException(403,"仅系统管理员可维护单位");required(row,"name status");}
+        else { manage(actor,table,row); var organization=raw("organization",org(table,row)); if(!"ACTIVE".equals(organization.get("status")))throw FieldworkException.conflict("所属单位已停用"); }
+        for(String key:List.of("name","task_no","code","admin_region")) if(row.get(key)!=null&&row.get(key).toString().length()> (key.equals("task_no")?48:key.equals("code")?40:160)) throw FieldworkException.bad("字段过长："+camel(key));
+        if(row.get("status")!=null) {
+            Set<String> allowed=switch(table) {case "organization","org_member","subarea"->Set.of("ACTIVE","DISABLED");case "project"->Set.of("ACTIVE","ARCHIVED");case "work_area"->Set.of("DRAFT","ACTIVE","DISABLED");default->Set.of("DRAFT","PENDING_ACCEPT","PENDING_START","RUNNING","PENDING_REVIEW","NEEDS_CORRECTION","COMPLETED","CANCELLED","ARCHIVED");};
+            if(!allowed.contains(row.get("status").toString()))throw FieldworkException.bad("状态值无效");
         }
-        List<Long> areaIds = unique(input.workAreaIds());
-        if (areaIds.isEmpty()) throw badRequest("请至少关联一个本单位作业区。");
-        List<Long> validAreas = mapper.selectOrganizationWorkAreaIds(organizationId, areaIds);
-        if (validAreas.size() != areaIds.size()) throw badRequest("项目作业区必须来自本单位。");
-
-        long projectId;
-        if (input.projectId() == null) {
-            mapper.insertProject(organizationId, managerId, name, clean(input.description()));
-            projectId = mapper.selectLastInsertId();
-        } else {
-            projectId = input.projectId();
-            if (mapper.countProjectInOrganization(projectId, organizationId) != 1) {
-                throw notFound("没有找到本单位内可维护的项目。");
+        if(before!=null)for(String key:List.of("organization_id","project_id","work_area_id","user_id")) if(body.containsKey(camel(key))&&!Objects.equals(String.valueOf(before.get(key)),String.valueOf(row.get(key))))throw FieldworkException.conflict("已创建记录不能变更所属单位、项目、作业区或成员账号");
+        switch(table) {
+            case "org_member" -> {
+                db.lock("organization",id(row.get("organization_id")));
+                required(row,"organization_id user_id duty status");requireUser(id(row.get("user_id")));
+                // 只能添加尚未加入任何单位的用户，避免单位之间互相拉人。
+                if(before==null&&db.count("org_member","user_id=#{args.user} AND status='ACTIVE'",Map.of("user",id(row.get("user_id"))))>0)
+                    throw FieldworkException.conflict("该账号已加入其他单位，只能添加尚未加入任何单位的用户");
+                if(!Set.of("MANAGER","WORKER").contains(row.get("duty")))throw FieldworkException.bad("成员职责无效");
+                if("MANAGER".equals(row.get("duty"))&&!actor.admin()&&(before==null||!"MANAGER".equals(before.get("duty")))) throw new FieldworkException(403,"仅系统管理员可指定单位管理者；单位管理者只能添加作业人员");
+                if("MANAGER".equals(row.get("duty"))&&"ACTIVE".equals(row.get("status"))&&db.count("org_member","user_id=#{args.user} AND duty='MANAGER' AND status='ACTIVE' AND organization_id<>#{args.org}",Map.of("user",row.get("user_id"),"org",row.get("organization_id")))>0) throw new FieldworkException(409,"该管理者已管理其他单位");
+                if("MANAGER".equals(row.get("duty"))&&!db.roles(id(row.get("user_id"))).contains("ORG_MANAGER"))throw FieldworkException.bad("请先由账号管理员授予单位管理者角色");
+                if("DISABLED".equals(row.get("status"))) {
+                    long user=id(row.get("user_id")),organization=id(row.get("organization_id"));
+                    if(db.count("task_assignee","user_id=#{args.uid} AND task_id IN (SELECT t.id FROM field_task t JOIN project p ON p.id=t.project_id WHERE p.organization_id=#{args.org} AND t.deleted_at IS NULL AND t.status NOT IN ('DRAFT','COMPLETED','CANCELLED','ARCHIVED'))",Map.of("uid",user,"org",organization))>0)throw FieldworkException.conflict("该成员存在未结束的正式任务，不能停用");
+                    if(before!=null&&"MANAGER".equals(before.get("duty"))&&lastManager(organization,id(before.get("id"))))throw FieldworkException.conflict("不能停用单位最后一名管理者");
+                }
+                if(before!=null&&"MANAGER".equals(before.get("duty"))&&"ACTIVE".equals(before.get("status"))&&!"MANAGER".equals(row.get("duty"))&&lastManager(id(row.get("organization_id")),id(before.get("id"))))throw FieldworkException.conflict("不能降级单位最后一名管理者");
             }
-            mapper.updateProject(organizationId, projectId, managerId, name, clean(input.description()));
-            mapper.disableProjectMembers(projectId);
-            mapper.deleteProjectAreas(projectId);
+            case "project" -> {required(row,"organization_id manager_id name status");member(id(row.get("organization_id")),id(row.get("manager_id")));}
+            case "work_area" -> {
+                required(row,"organization_id manager_id name habitat admin_region center_longitude center_latitude boundary status");
+                member(id(row.get("organization_id")),id(row.get("manager_id")));
+                number(row.get("center_longitude"),-180,180);number(row.get("center_latitude"),-90,90);
+                boundaries.geometry(row.get("boundary"));
+                boundaryVersion(before,body);
+                if(before!=null&&body.containsKey("boundary"))for(var child:db.lockSubareas(id(row.get("id"))))boundaries.requireInside(row.get("boundary"),child.get("boundary"));
+            }
+            case "subarea" -> {
+                required(row,"work_area_id manager_id code name boundary status");var area=db.lock("work_area",id(row.get("work_area_id")));
+                if(area==null||area.get("deleted_at")!=null)throw new FieldworkException(404,"父作业区不存在");
+                member(org(table,row),id(row.get("manager_id")));boundaries.requireInside(area.get("boundary"),row.get("boundary"));boundaryVersion(before,body);
+                for(var other:db.lockSubareas(id(row.get("work_area_id")))) {
+                    if(before!=null&&id(other.get("id"))==id(before.get("id")))continue;
+                    if(boundaries.overlaps(row.get("boundary"),other.get("boundary"))&&!Boolean.TRUE.equals(body.get("confirmOverlap")))throw FieldworkException.conflict("分区存在重叠，核实后勾选确认重叠再保存");
+                }
+            }
+            case "project_work_area" -> {required(row,"project_id work_area_id");if(org("work_area",raw("work_area",id(row.get("work_area_id"))))!=org(table,row))throw FieldworkException.bad("项目和作业区必须属于同一单位");}
+            case "field_task" -> {
+                required(row,"project_id work_area_id leader_id task_no name method priority starts_at ends_at objective");
+                if(before!=null&&!"DRAFT".equals(before.get("status")))throw FieldworkException.conflict("仅草稿任务可编辑；请先重开任务");
+                var project=raw("project",id(row.get("project_id")));var area=raw("work_area",id(row.get("work_area_id")));
+                if(!"ACTIVE".equals(project.get("status"))||!"ACTIVE".equals(area.get("status")))throw FieldworkException.bad("项目与作业区必须有效");
+                if(org("project",project)!=org("work_area",area))throw FieldworkException.bad("任务区域与项目必须属于同一单位");
+                if(db.count("project_work_area","project_id=#{args.project} AND work_area_id=#{args.area}",Map.of("project",row.get("project_id"),"area",row.get("work_area_id")))==0)throw FieldworkException.bad("请先将作业区关联到项目");
+                if(row.get("subarea_id")!=null) {var sub=raw("subarea",id(row.get("subarea_id")));if(id(sub.get("work_area_id"))!=id(row.get("work_area_id"))||!"ACTIVE".equals(sub.get("status")))throw FieldworkException.bad("任务分区不属于当前作业区或已停用");}
+                managerMember(org(table,row),id(row.get("leader_id")));
+                if(row.get("target_species_id")!=null&&db.species(id(row.get("target_species_id")))==null)throw FieldworkException.bad("目标物种不存在或未审核");
+                if(!Set.of("GROUND","DRONE").contains(row.get("method"))||!Set.of("LOW","NORMAL","HIGH").contains(row.get("priority")))throw FieldworkException.bad("执行方式或优先级无效");
+                if(!time(row.get("ends_at")).isAfter(time(row.get("starts_at"))))throw FieldworkException.bad("结束时间必须晚于开始时间");
+            }
         }
-        for (Long memberId : memberIds) mapper.upsertProjectMember(projectId, memberId);
-        for (Long areaId : areaIds) mapper.insertProjectArea(projectId, areaId);
-        return Map.of("projectId", projectId);
     }
-
+    void boundaryVersion(Map<String,Object> before,Map<String,Object> body) {
+        if(before!=null&&body.containsKey("boundary")&&!Objects.equals(String.valueOf(body.get("boundaryVersion")),String.valueOf(before.get("boundary_version"))))throw FieldworkException.conflict("边界版本已变化，请刷新后重试");
+    }
+    void number(Object v,double min,double max) {try{double n=Double.parseDouble(v.toString());if(!Double.isFinite(n)||n<min||n>max)throw new Exception();}catch(Exception e){throw FieldworkException.bad("经纬度数值超出范围");}}
+    void requireUser(long user) {var u=db.user(user);if(u==null||!"ACTIVE".equals(u.get("status")))throw FieldworkException.bad("用户不存在或已禁用");}
+    public void member(long organization,long user) {
+        requireUser(user);
+        if(db.count("org_member","organization_id=#{args.org} AND user_id=#{args.user} AND status='ACTIVE'",Map.of("org",organization,"user",user))==0)throw FieldworkException.bad("人员必须是本单位有效成员");
+    }
+    public void managerMember(long organization,long user) {
+        member(organization,user);
+        if(db.count("org_member","organization_id=#{args.org} AND user_id=#{args.user} AND duty='MANAGER' AND status='ACTIVE'",Map.of("org",organization,"user",user))==0||!db.roles(user).contains("ORG_MANAGER"))throw FieldworkException.bad("任务负责人必须是本单位有效的单位管理者");
+    }
+    public void workerMember(long organization,long user) {
+        member(organization,user);
+        if(db.count("org_member","organization_id=#{args.org} AND user_id=#{args.user} AND duty='WORKER' AND status='ACTIVE'",Map.of("org",organization,"user",user))==0)throw FieldworkException.bad("执行人员必须是本单位有效的外业工作人员");
+    }
+    void setAreas(Actor actor,long project,Object ids,Map<String,Object> row) {
+        if(!(ids instanceof List<?> list)||list.size()>100)throw FieldworkException.bad("workAreaIds须为最多100个编号的数组");
+        Set<Long> desired=new HashSet<>();for(Object area:list){long n=id(area);var a=raw("work_area",n);if(org("work_area",a)!=org("project",row))throw FieldworkException.bad("关联区域与项目不同单位");desired.add(n);}
+        List<Map<String,Object>> existing=db.select("project_work_area","project_id=#{args.id}",Map.of("id",project),10000,0);
+        for(var link:existing)if(!desired.contains(id(link.get("work_area_id")))) {
+            if(db.count("field_task","project_id=#{args.project} AND work_area_id=#{args.area}",Map.of("project",project,"area",link.get("work_area_id")))>0)throw FieldworkException.conflict("区域已有任务历史，不能移除项目关联");
+            db.removeProjectArea(id(link.get("id")));
+        }
+        for(long area:desired)if(existing.stream().noneMatch(x->id(x.get("work_area_id"))==area))db.insert("project_work_area",new LinkedHashMap<>(Map.of("project_id",project,"work_area_id",area)));
+        row.put("workAreaIds",desired);
+    }
+    public Map<String,Object> batchDelete(Actor actor,String resource,List<?> ids) {
+        if(ids==null||ids.isEmpty()||ids.size()>100)throw FieldworkException.bad("请选择1至100条记录");
+        int success=0;List<Map<String,Object>> failures=new ArrayList<>();
+        for(Object value:new LinkedHashSet<>(ids))try {long key=id(value);transactions.executeWithoutResult(s->delete(actor,resource,key));success++;}
+        catch(Exception ex){failures.add(Map.of("id",String.valueOf(value),"code",ex instanceof FieldworkException f?String.valueOf(f.status):"CONFLICT","message",ex instanceof FieldworkException?ex.getMessage():"有关联数据，删除失败"));}
+        Map<String,Object> result=Map.of("successCount",success,"failures",failures);
+        final int successes=success;
+        transactions.executeWithoutResult(s->auditService.batch(actor.id(),actor.role(),table(resource).toUpperCase(Locale.ROOT),successes,failures.size(),result));
+        return result;
+    }
     @Transactional
-    public void archiveProject(long projectId) {
-        Actor actor = actorManager();
-        if (mapper.countProjectInOrganization(projectId, actor.organizationId()) != 1) {
-            throw notFound("没有找到本单位内可归档的项目。");
+    public void delete(Actor actor,String resource,long key) {
+        String table=table(resource);var before=db.lock(table,key);if(before==null||before.get("deleted_at")!=null)throw new FieldworkException(404,"记录不存在或已删除");manage(actor,table,before);
+        if(table.equals("org_member")) {
+            var after=new LinkedHashMap<>(before);after.put("status","DISABLED");validate(actor,table,after,before,Map.of("status","DISABLED"));db.update(table,key,Map.of("status","DISABLED"));db.bumpAuthVersion(id(before.get("user_id")));audit(actor,table,key,before,after,"DISABLE_MEMBER","成员关系停用，历史保留");return;
         }
-        mapper.archiveProject(actor.organizationId(), projectId);
-    }
-
-    @Transactional
-    public void updateOrganizationStatus(long organizationId, String status) {
-        actorAdmin();
-        requireOrganization(organizationId);
-        mapper.updateOrganizationStatus(organizationId, normalizedOrganizationStatus(status));
-    }
-
-    private Actor actorAdmin() {
-        Actor actor = actor();
-        if (!actor.systemAdmin()) throw forbidden("仅平台管理员可以管理单位和管理员授权。");
-        return actor;
-    }
-
-    private Actor actorManager() {
-        Actor actor = actor();
-        if (actor.systemAdmin() || !actor.roleCode().equals("ORG_MANAGER")) {
-            throw forbidden("仅单位管理员可以维护本单位成员和项目。");
+        if(table.equals("project_work_area")) {
+            if(db.count("field_task","project_id=#{args.project} AND work_area_id=#{args.area}",Map.of("project",before.get("project_id"),"area",before.get("work_area_id")))>0)throw FieldworkException.conflict("项目与区域已有任务历史，不能解除关联");
+            db.removeProjectArea(key);audit(actor,table,key,before,Map.of("removed",true),"UNLINK","解除未使用的项目区域关联");return;
         }
-        Map<String, Object> org = mapper.selectManagerOrganization(actor.userId());
-        if (org == null) throw forbidden("当前账号未被授权为有效单位管理员。");
-        return new Actor(actor.userId(), actor.displayName(), actor.roleCode(),
-                number(org.get("organizationId")), String.valueOf(org.get("organizationName")), false);
+        if(!soft(table))throw FieldworkException.conflict("关系记录保留历史，请使用职责、状态或分派操作");
+        if(table.equals("organization")&&(db.count("project","organization_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0||db.count("work_area","organization_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0||db.count("org_member","organization_id=#{args.id} AND status='ACTIVE'",Map.of("id",key))>0))throw FieldworkException.conflict("单位仍有关联成员、项目或作业区");
+        if(table.equals("project")&&db.count("field_task","project_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0)throw FieldworkException.conflict("项目存在任务，请归档处理");
+        if(table.equals("work_area")&&(db.count("subarea","work_area_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0||db.count("field_task","work_area_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0||db.count("project_work_area","work_area_id=#{args.id}",Map.of("id",key))>0))throw FieldworkException.conflict("作业区存在分区、项目或任务关联，请停用处理");
+        if(table.equals("subarea")&&db.count("field_task","subarea_id=#{args.id} AND deleted_at IS NULL",Map.of("id",key))>0)throw FieldworkException.conflict("分区存在任务，请停用处理");
+        if(table.equals("field_task")&&!Set.of("DRAFT","CANCELLED","COMPLETED","ARCHIVED").contains(before.get("status")))throw FieldworkException.conflict("进行中的任务不可删除，请按流程取消或归档");
+        db.update(table,key,Map.of("deleted_at",LocalDateTime.now()));audit(actor,table,key,before,Map.of("deleted",true),"DELETE","逻辑删除，历史保留");
     }
-
-    private Actor actor() {
-        jakarta.servlet.http.HttpSession session = request.getSession(false);
-        Object currentUserId = session == null ? null : session.getAttribute("currentUserId");
-        if (currentUserId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先选择有效的工作身份。");
-        long selectedUserId;
-        try { selectedUserId = Long.parseLong(String.valueOf(currentUserId)); }
-        catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "登录状态无效，请重新选择身份。");
-        }
-        Map<String, Object> user = mapper.selectActorById(selectedUserId);
-        if (user == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "演示身份不存在或已停用，请先运行成员目录种子脚本。");
-        long userId = number(user.get("userId"));
-        Set<String> roles = Set.of(String.valueOf(user.get("roleCodes")).split(","));
-        if (roles.contains("SYSTEM_ADMIN")) return new Actor(userId, String.valueOf(user.get("displayName")), "SYSTEM_ADMIN", 0, "", true);
-        if (roles.contains("ORG_MANAGER")) return new Actor(userId, String.valueOf(user.get("displayName")), "ORG_MANAGER", 0, "", false);
-        throw forbidden("当前演示身份没有单位管理权限。");
+    void audit(Actor a,String table,long key,Map<String,Object> before,Map<String,Object> after,String action,String reason) {
+        Map<String,Object> h=new HashMap<>();h.put("type",table.toUpperCase(Locale.ROOT));h.put("id",key);h.put("actor",a.id());h.put("role",a.role());h.put("before",before==null?null:before.get("status"));h.put("after",after.get("status"));h.put("reason",reason);h.put("oldJson",before==null?null:encode(before));h.put("newJson",encode(after));db.history(h);
+        auditService.success(a.id(),a.role(),action,table.toUpperCase(Locale.ROOT),key,Map.of("reason",reason));
     }
-
-    private void requireManagerRole(long userId) {
-        if (mapper.countManagerRole(userId) != 1) throw badRequest("所选账号没有单位管理员授权。");
+    public Map<String,Object> output(Map<String,Object> row) {
+        Map<String,Object> result=new LinkedHashMap<>();
+        row.forEach((k,v)->{Object value=v;if(value!=null){if(k.equals("id")||k.endsWith("_id"))value=value.toString();else if(k.equals("boundary")){try{value=json.readValue(value.toString(),Object.class);}catch(Exception ignored){}}else if(value instanceof Timestamp t)value=t.toLocalDateTime().atOffset(ZoneOffset.ofHours(8)).toString();else if(value instanceof LocalDateTime t)value=t.atOffset(ZoneOffset.ofHours(8)).toString();}result.put(camel(k),value);});
+        return result;
     }
-
-    private void requireOrganization(long organizationId) {
-        if (mapper.countOrganization(organizationId) != 1) throw notFound("没有找到该单位。");
+    boolean lastManager(long organization,long excluded) {return db.lockMembers(organization).stream().noneMatch(m->id(m.get("id"))!=excluded&&"MANAGER".equals(m.get("duty"))&&"ACTIVE".equals(m.get("status")));}
+    Map<String,Object> present(Actor actor,String table,Map<String,Object> row) {
+        var result=output(row);
+        if(table.equals("work_area"))result.put("taskCount",db.areaTaskCount(id(row.get("id")),actor.id(),actor.canManage(org(table,row))));
+        return result;
     }
-
-    private static List<Long> unique(List<Long> values) {
-        if (values == null || values.isEmpty()) return List.of();
-        return new ArrayList<>(values.stream().filter(value -> value != null && value > 0).collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
+    public String encode(Object v) {try{return v instanceof String s?s:json.writeValueAsString(v);}catch(Exception ex){throw FieldworkException.bad("JSON格式错误");}}
+    static String snake(String s) {return s.replaceAll("([a-z0-9])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);}
+    static String camel(String s) {StringBuilder b=new StringBuilder();boolean upper=false;for(char c:s.toCharArray()){if(c=='_')upper=true;else{b.append(upper?Character.toUpperCase(c):c);upper=false;}}return b.toString();}
+    static LocalDateTime time(Object value) {
+        if(value instanceof Timestamp t)return t.toLocalDateTime();if(value instanceof LocalDateTime t)return t;
+        try{return OffsetDateTime.parse(value.toString()).atZoneSameInstant(ZoneId.of("Asia/Shanghai")).toLocalDateTime();}catch(Exception ex){throw FieldworkException.bad("时间须为带时区的ISO8601格式");}
     }
-
-    private static long number(Object value) { return value instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(value)); }
-    private static String clean(String value) { return value == null || value.isBlank() ? null : value.trim(); }
-    private static String requiredText(String value, String error, int maxLength) {
-        String text = value == null ? "" : value.trim();
-        if (text.isEmpty() || text.length() > maxLength) throw badRequest(error);
-        return text;
-    }
-    private static String normalizedStatus(String status) {
-        if ("ACTIVE".equalsIgnoreCase(status)) return "ACTIVE";
-        if ("DISABLED".equalsIgnoreCase(status)) return "DISABLED";
-        throw badRequest("成员状态只允许启用或停用。");
-    }
-    private static String normalizedOrganizationStatus(String status) {
-        if ("ACTIVE".equalsIgnoreCase(status)) return "ACTIVE";
-        if ("DISABLED".equalsIgnoreCase(status)) return "DISABLED";
-        throw badRequest("单位状态只允许启用或停用。");
-    }
-    private static String normalizedWorkAreaStatus(String status) {
-        if ("ACTIVE".equalsIgnoreCase(status)) return "ACTIVE";
-        if ("DISABLED".equalsIgnoreCase(status)) return "DISABLED";
-        throw badRequest("作业区状态只允许启用或停用。");
-    }
-    private static ResponseStatusException badRequest(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
-    private static ResponseStatusException forbidden(String message) { return new ResponseStatusException(HttpStatus.FORBIDDEN, message); }
-    private static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
-    private static ResponseStatusException notFound(String message) { return new ResponseStatusException(HttpStatus.NOT_FOUND, message); }
-    private record Actor(long userId, String displayName, String roleCode, long organizationId,
-                         String organizationName, boolean systemAdmin) { }
 }

@@ -104,7 +104,7 @@ function downloadCsv() {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
   const anchor = document.createElement('a')
   anchor.href = url; anchor.download = `task-${taskId.value}-execution-export.csv`; anchor.click(); URL.revokeObjectURL(url)
-  message.value = '已从当前页面读取的数据库记录生成 CSV。'
+  message.value = '当前筛选范围的成果已导出为 CSV。'
 }
 
 onMounted(load)
@@ -113,7 +113,7 @@ watch(() => route.query.taskId, value => { if (value && String(value) !== taskId
 
 <template>
   <div class="page-stack overview-page">
-    <header class="page-heading"><div><span class="eyebrow">统计与导出 · 执行模块</span><h1>任务执行概览</h1><p>统计来自九张执行表的 CRUD 查询结果；导出在浏览器生成 CSV，坐标包含系别和来源。</p></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新数据' }}</button></header>
+    <header class="page-heading"><div><span class="eyebrow">统计与导出</span><h1>任务执行概览</h1><p>汇总计划、现场定位、观察样本、无人机架次和验收结果；导出文件会标注坐标系与位置来源。</p></div><button class="secondary-button" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新数据' }}</button></header>
     <p v-if="error" class="feedback error">{{ error }}</p><p v-if="message" class="feedback">{{ message }}</p>
     <section class="filter-bar surface-card"><label>选择已有任务<select :value="taskId" @change="selectTask($event.target.value)"><option value="">请选择</option><option v-for="task in taskOptions" :key="task.id" :value="task.id">{{ task.name }} · ID {{ task.id }}</option></select></label><span v-if="currentTask">{{ methodLabel }} · {{ areaName }}</span><button :disabled="!taskId || !taskPlans.length" @click="downloadCsv">导出当前任务 CSV</button><RouterLink v-if="taskId" class="accept-link" :to="`/manager/tasks/${taskId}/acceptance`">打开成果验收 →</RouterLink></section>
     <div v-if="taskId && taskPlans.length" class="metric-grid"><article class="surface-card"><span>计划版本</span><strong>{{ taskPlans.length }}</strong><small>已发布 {{ publishedPlans.length }} 版</small></article><article class="surface-card"><span>执行批次</span><strong>{{ taskExecutions.length }}</strong><small>历史版本按执行批次关联</small></article><article class="surface-card"><span>计划项</span><strong>{{ taskSites.length }}</strong><small>点位与样线</small></article><article class="surface-card"><span>定位 / 到达核验</span><strong>{{ taskPositions.length }} / {{ passedChecks }} / {{ taskChecks.length }}</strong><small>已通过 / 核验总数</small></article><article class="surface-card"><span>成果提交</span><strong>{{ taskSubmissions.length }}</strong><small>待验收 {{ pendingSubmissions }}</small></article><article class="surface-card"><span>例外 / 架次</span><strong>{{ taskExceptions.length }} / {{ taskFlights.length }}</strong><small>待处理例外 {{ pendingExceptions }}</small></article></div>

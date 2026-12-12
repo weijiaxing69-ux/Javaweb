@@ -3,7 +3,6 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { setActiveTaskId } from '../../auth/activeTask.js'
 import { getPlanContext, getPlanDraft, savePlanDraft, publishPlan, getPlanVersions, getPlanVersion } from '../../api/execution/plan.js'
-import { getWorkArea, listWorkAreas } from '../../api/fieldwork/index.js'
 import PlanMapEditor from './PlanMapEditor.vue'
 
 const route = useRoute()
@@ -26,9 +25,6 @@ const sites = ref([])
 const publishedVersions = ref([])
 const selectedVersion = ref(null)
 const historyLoading = ref(false)
-const workAreas = ref([])
-const selectedWorkAreaId = ref('')
-const workAreaLoading = ref(false)
 const snapshots = reactive({ area: '{}', requirements: '{}', task: '{}' })
 const dronePlan = reactive({ enabled: false, surveyAreaText: '', takeoffPointText: '', landingPointText: '', imageResolution: '', imageOverlap: '', captureMode: '垂直影像' })
 let requestSequence = 0
@@ -118,7 +114,6 @@ function resetTaskState() {
   updatedAt.value = null
   publishedPlanId.value = null
   sites.value = []
-  selectedWorkAreaId.value = ''
   publishedVersions.value = []
   selectedVersion.value = null
   snapshots.area = '{}'
@@ -126,43 +121,6 @@ function resetTaskState() {
   snapshots.task = '{}'
   Object.assign(dronePlan, { enabled: false, surveyAreaText: '', takeoffPointText: '', landingPointText: '', imageResolution: '', imageOverlap: '', captureMode: '垂直影像' })
   dirty.value = false
-}
-
-async function changeWorkArea(workAreaId, savedSnapshot = {}, markDirty = true) {
-  if (!workAreaId) return
-  workAreaLoading.value = true
-  try {
-    const area = await getWorkArea(workAreaId)
-    const workAreaBoundary = parseGeometry(area.boundaryJson || area.boundary)
-    if (!workAreaBoundary) throw new Error('所选作业区没有可读取的边界，请先到作业区管理中完善边界。')
-    const taskBoundary = savedSnapshot.taskBoundary || savedSnapshot.boundary || workAreaBoundary
-    selectedWorkAreaId.value = String(area.workAreaId || workAreaId)
-    taskContext.value = {
-      ...taskContext.value,
-      workAreaId: area.workAreaId || Number(workAreaId),
-      workAreaName: area.name,
-      workAreaBoundary,
-      workAreaBoundaryVersion: area.boundaryVersion,
-      boundaryVersion: savedSnapshot.boundaryVersion || area.boundaryVersion,
-      boundary: taskBoundary
-    }
-    applyAreaSnapshot({
-      ...savedSnapshot,
-      workAreaId: area.workAreaId || Number(workAreaId),
-      workAreaName: area.name,
-      workAreaBoundary,
-      workAreaBoundaryVersion: area.boundaryVersion,
-      boundaryVersion: savedSnapshot.boundaryVersion || area.boundaryVersion,
-      scopeBoundary: savedSnapshot.scopeBoundary || workAreaBoundary,
-      taskBoundary,
-      boundary: taskBoundary
-    })
-    if (markDirty) dirty.value = true
-  } catch (error) {
-    tell(error.message || '读取作业区边界失败。', 'error')
-  } finally {
-    workAreaLoading.value = false
-  }
 }
 
 function applyRequirements(value) {
@@ -216,13 +174,9 @@ async function loadTask(requestedTaskId = taskId.value) {
   loading.value = true
   tell('正在读取任务计划…')
   try {
-    const [context, areaPage] = await Promise.all([
-      getPlanContext(requestedTaskId, route.meta.executionMethod || route.query.method || 'GROUND'),
-      listWorkAreas(1, 100)
-    ])
+    const context = await getPlanContext(requestedTaskId)
     if (sequence !== requestSequence) return
     taskContext.value = context
-    workAreas.value = areaPage.items || []
     setActiveTaskId(context.taskId, context.executionMethod)
     applyAreaSnapshot({
       boundaryVersion: context.boundaryVersion,
@@ -240,15 +194,20 @@ async function loadTask(requestedTaskId = taskId.value) {
     const data = await getPlanDraft(requestedTaskId)
     if (sequence !== requestSequence) return
     planId.value = data.planId
-    publishedPlanId.value = data.planId ? null : context.currentPlanId
     versionNo.value = data.versionNo
     lockVersion.value = data.lockVersion ?? 0
     updatedAt.value = data.updatedAt
-    const savedArea = data.areaSnapshot?.workAreaId ? data.areaSnapshot : context.areaSnapshot || {}
-    if (savedArea.workAreaId) {
-      await changeWorkArea(savedArea.workAreaId, savedArea, false)
-      if (sequence !== requestSequence) return
-    }
+    if (data.areaSnapshot?.boundary) applyAreaSnapshot({
+      ...data.areaSnapshot,
+      boundaryVersion: context.boundaryVersion,
+      scopeBoundaryVersion: context.boundaryVersion,
+      workAreaBoundaryVersion: context.workAreaBoundaryVersion,
+      workAreaBoundary: context.workAreaBoundary,
+      scopeBoundary: context.boundary,
+      subareaId: context.subareaId,
+      subareaBoundaryVersion: context.subareaBoundaryVersion,
+      subareaBoundary: context.subareaBoundary
+    })
     applyRequirements(data.requirements ?? {})
     if (data.taskSnapshot) snapshots.task = JSON.stringify(data.taskSnapshot)
     sites.value = (data.sites ?? []).map(site => ({ ...site, geometryText: site.geometry ? JSON.stringify(site.geometry) : '' }))
@@ -382,9 +341,6 @@ async function save() {
         }
       })
     }
-    if (!payload.areaSnapshot.workAreaId || !payload.areaSnapshot.workAreaBoundary) {
-      throw new Error('请先选择一个有有效边界的作业区，再保存计划。')
-    }
     // 等待后端保存成功，再用响应中的版本号和计划项刷新页面。
     const data = await savePlanDraft(taskId.value, payload)
     planId.value = data.planId
@@ -414,11 +370,6 @@ async function publish() {
   if (publishing.value || saving.value || loading.value || !taskId.value) return
   if (!planId.value) return tell('请先保存草稿，再发布计划。', 'error')
   if (dirty.value) return tell('计划有未保存的修改，请先保存后再发布。', 'error')
-  if (!selectedWorkAreaId.value) return tell('计划没有关联作业区，不能发布。', 'error')
-  if (!isDroneTask.value && !sites.value.some(site => site.siteType === 'POINT')) return tell('地面计划至少需要一个走查点。', 'error')
-  if (isDroneTask.value && (!mapSurveyArea.value || !mapTakeoffPoint.value || !mapLandingPoint.value || !sites.value.some(site => site.siteType === 'LINE'))) {
-    return tell('无人机计划需要巡查区、起降点和至少一条样线。', 'error')
-  }
   if (!window.confirm(`确认发布“${taskContext.value?.taskNo || `任务 ${taskId.value}`}”的第 ${versionNo.value} 版计划吗？发布后本版本只读。`)) return
   publishing.value = true
   try {
@@ -440,16 +391,11 @@ async function publish() {
 <template>
   <div class="plan-page">
     <div class="page-heading">
-      <div><RouterLink class="back-link" :to="isDroneTask ? '/manager/drone' : '/manager/ground'">← 返回{{ isDroneTask ? '无人机巡查' : '地面调查' }}列表</RouterLink><p class="eyebrow">{{ isDroneTask ? '无人机巡查计划' : '地面调查计划' }}</p><h1>{{ taskContext?.taskNo || `任务 ${taskId}` }}</h1><p class="subtitle"><span v-if="taskContext?.workAreaName" class="plan-location">{{ taskContext.projectName }} <i>›</i> {{ taskContext.workAreaName }} <i>›</i> {{ taskContext.subareaId ? `${taskContext.subareaCode} ${taskContext.subareaName}` : '全作业区' }}</span><span>任务边界必须落在所选空间内，发布后按版本锁定。</span></p></div>
+      <div><RouterLink class="back-link" to="/workbench/tasks">← 返回平台任务列表</RouterLink><p class="eyebrow">{{ isDroneTask ? '无人机巡查计划' : '地面调查计划' }}</p><h1>{{ taskContext?.taskNo || `任务 ${taskId}` }}</h1><p class="subtitle"><span v-if="taskContext?.workAreaName" class="plan-location">{{ taskContext.projectName }} <i>›</i> {{ taskContext.workAreaName }} <i>›</i> {{ taskContext.subareaId ? `${taskContext.subareaCode} ${taskContext.subareaName}` : '全作业区' }}</span><span>任务边界必须落在所选空间内，发布后按版本锁定。</span></p></div>
       <div class="heading-actions"><button v-if="canStartRevision" type="button" class="secondary" @click="beginRevision(publishedVersions[0].planId)">基于当前版本创建修订</button><button type="button" class="secondary" :disabled="loading || saving" @click="loadTask()">重新载入</button></div>
     </div>
     <p v-if="message" class="status-message" :class="`is-${messageKind}`" role="status">{{ message }}</p>
     <p v-if="taskContext && !canEditPlan" class="status-message">任务已开始或已完成，历史计划版本已锁定。</p>
-
-    <section class="plan-area-card">
-      <div><span class="eyebrow">计划所属作业区</span><strong>{{ taskContext?.workAreaName || '先选择一个作业区' }}</strong><small>任务 ID {{ taskId }} 由任务管理模块提供；此页只保存计划草稿和计划点。</small></div>
-      <label>选择作业区<select v-model="selectedWorkAreaId" :disabled="workAreaLoading || loading || !canEditPlan" @change="changeWorkArea($event.target.value)"><option value="">请选择本单位有效作业区</option><option v-for="area in workAreas" :key="area.workAreaId" :value="String(area.workAreaId)">{{ area.name }} · 边界 v{{ area.boundaryVersion }}</option></select></label>
-    </section>
 
     <section class="summary-card">
       <div><span>计划状态</span><strong>{{ publishedPlanId ? '已发布' : planId ? '草稿编辑中' : '待创建' }}</strong></div>
@@ -459,7 +405,7 @@ async function publish() {
     </section>
 
     <section class="editor-section">
-      <div class="section-heading"><div><h2>{{ isDroneTask ? '计划样线' : '地面走查点与路线' }}</h2><p>{{ isDroneTask ? '无人机模块只维护飞行样线和影像巡查要求，不混入地面到点采集。' : '必到走查点用于GPS到达核验；走查路线用于记录现场行进路径。' }}地图坐标与表单使用WGS84。</p></div><div class="section-actions"><button v-if="!isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('POINT')">＋ 添加走查点</button><button v-if="!isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('LINE')">＋ 添加走查路线</button><button v-if="isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('LINE')">＋ 添加计划样线</button></div></div>
+      <div class="section-heading"><div><h2>{{ isDroneTask ? '计划样线' : '地面走查点与路线' }}</h2><p>{{ isDroneTask ? '为当前无人机任务设置计划样线和影像巡查要求。' : '必到走查点用于GPS到达核验；走查路线用于记录现场行进路径。' }}地图坐标与表单使用WGS84。</p></div><div class="section-actions"><button v-if="!isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('POINT')">＋ 添加走查点</button><button v-if="!isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('LINE')">＋ 添加走查路线</button><button v-if="isDroneTask" type="button" class="secondary" :disabled="!canEditPlan" @click="addSite('LINE')">＋ 添加计划样线</button></div></div>
       <div class="plan-workspace">
         <div class="plan-map-column">
           <PlanMapEditor v-if="taskContext?.boundary" :boundary="mapScopeBoundary" :work-area-boundary="mapWorkAreaBoundary" :task-boundary="mapTaskBoundary" :editable="canEditPlan" :execution-method="executionMethod" :sites="mapSites" :survey-area="isDroneTask ? mapSurveyArea : null" :takeoff-point="isDroneTask ? mapTakeoffPoint : null" :landing-point="isDroneTask ? mapLandingPoint : null" @site-geometry="applySiteGeometry" @drone-geometry="applyDroneGeometry" @task-boundary-geometry="applyTaskBoundary" @create-site="addSite" />
@@ -503,7 +449,7 @@ async function publish() {
       <article v-if="selectedVersion" class="version-detail"><div class="version-detail-head"><div><span class="eyebrow">历史计划快照</span><h3>第 {{ selectedVersion.versionNo }} 版</h3></div><button type="button" class="text-button" @click="selectedVersion = null">收起</button></div><div class="version-detail-stats"><span>{{ selectedVersion.sites?.length ?? 0 }} 个调查点位</span><span>{{ selectedVersion.requirements?.drone?.enabled ? '无人机巡查计划' : '地面调查计划' }}</span><span>{{ formatShortDate(selectedVersion.publishedAt) }} 发布</span></div><ul v-if="selectedVersion.sites?.length" class="version-site-list"><li v-for="site in selectedVersion.sites" :key="site.siteId || site.code"><strong>{{ site.code }} · {{ site.name }}</strong><span>{{ site.siteType === 'LINE' ? '样线' : '样点' }}{{ site.mustVisit ? ' · 必到' : '' }}</span></li></ul></article>
     </section>
 
-    <div class="save-bar"><span>{{ dirty ? '有尚未保存的修改' : `当前任务 · ${taskContext?.taskNo || taskId}` }}<small>{{ dirty ? '保存后才可以发布计划' : '草稿与发布版本只作用于当前任务' }}</small></span><button type="button" class="secondary" :disabled="!canEditPlan || loading || saving || publishing || !planId || dirty || publishedPlanId" @click="publish">{{ publishing ? '校验并发布中…' : publishedPlanId ? '当前版本已发布' : '校验并发布' }}</button><button type="button" class="primary-button" :disabled="!canEditPlan || loading || saving || publishing || publishedPlanId" @click="save">{{ saving ? '保存中…' : '保存草稿' }}</button></div>
+    <div class="save-bar"><span>{{ dirty ? '有尚未保存的修改' : `当前任务 · ${taskContext?.taskNo || taskId}` }}<small>{{ dirty ? '保存后才可以发布计划' : '草稿与发布版本只作用于当前任务' }}</small></span><button type="button" class="secondary" :disabled="!canEditPlan || loading || saving || publishing || !planId || dirty || publishedPlanId" @click="publish">{{ publishing ? '校验并发布中…' : publishedPlanId ? '当前版本已发布' : '校验并发布' }}</button><button type="button" class="draft-save-button" :disabled="!canEditPlan || loading || saving || publishing || publishedPlanId" @click="save"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 3.5h10.5L17 6v10.5H4V3.5Z"/><path d="M7 3.5v5h7v-5M7 16.5v-5h7v5"/></svg><span>{{ saving ? '正在保存…' : '保存草稿' }}</span></button></div>
   </div>
 </template>
 
@@ -519,12 +465,10 @@ async function publish() {
 
 <style scoped>
 .drone-inline-section{padding:14px;border-color:#e4ebe2;background:#fafcf9}.drone-inline-section .section-heading{align-items:flex-start;gap:8px}.drone-inline-section .section-heading h2{font-size:14px}.drone-inline-section .section-heading p{font-size:10px;line-height:1.5}.drone-inline-section .drone-status-list{margin-top:12px}.drone-inline-section .drone-grid{grid-template-columns:1fr 1fr}.drone-inline-section .drone-grid label:last-child{grid-column:1/-1}@media(max-width:620px){.drone-inline-section .drone-grid{grid-template-columns:1fr}.drone-inline-section .drone-grid label:last-child{grid-column:auto}}
-</style>
-
-<style scoped>
-.plan-area-card{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:16px 19px;border:1px solid #e2e9e1;border-radius:13px;background:#fff}
-.plan-area-card>div{display:grid;gap:4px}.plan-area-card>div>strong{font-size:14px}.plan-area-card>div>small{color:#87938a;font-size:10px}
-.plan-area-card>label{display:grid;gap:6px;min-width:min(360px,45%);color:#67766b;font-size:10px}
-.plan-area-card select{padding:9px 10px;border:1px solid #dce4dc;border-radius:8px;background:#fff;color:#334a39;font-size:11px}
-@media(max-width:650px){.plan-area-card{align-items:stretch;flex-direction:column}.plan-area-card>label{min-width:0}}
+.plan-page .save-bar .draft-save-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:10px 17px;border:1px solid #1d5d3d;border-radius:10px;background:linear-gradient(135deg,#2d754c,#1f5d3d);color:#fff;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 5px 13px #245e3d26;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.plan-page .save-bar .draft-save-button svg{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.plan-page .save-bar .draft-save-button:hover:not(:disabled){transform:translateY(-1px);background:linear-gradient(135deg,#378357,#246644);box-shadow:0 8px 17px #245e3d33}
+.plan-page .save-bar .draft-save-button:focus-visible{outline:3px solid #c7dfcb;outline-offset:2px}
+.plan-page .save-bar .draft-save-button:disabled{opacity:.52;box-shadow:none;cursor:not-allowed}
+@media(max-width:760px){.plan-page .save-bar .draft-save-button{min-height:44px}}
 </style>

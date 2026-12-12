@@ -1,5 +1,6 @@
 import { request } from '../http.js'
 
+// 现场观察和媒体接口由平台已有的 ExecutionController 提供。
 const taskPath = taskId => `/api/execution/tasks/${encodeURIComponent(taskId)}`
 
 function normalize(row) {

@@ -69,7 +69,7 @@ async function enter(role, identity) {
         </button>
         <button class="role-choice" :disabled="Boolean(choosing)" @click="enter(roles.admin, 'member6-sample-admin')">
           <span class="role-icon admin-icon">⌂</span>
-          <span class="role-description"><strong>平台管理员</strong><small>查看执行模块数据表</small></span>
+          <span class="role-description"><strong>平台管理员</strong><small>查看全域作业进展与成果概览</small></span>
           <span class="role-arrow">{{ choosing === 'member6-sample-admin' ? '进入中…' : '→' }}</span>
         </button>
         <button class="role-choice" :disabled="Boolean(choosing)" @click="enter(roles.worker, 'member6-field-worker')">
@@ -78,7 +78,7 @@ async function enter(role, identity) {
           <span class="role-arrow">{{ choosing === 'member6-field-worker' ? '进入中…' : '→' }}</span>
         </button>
       </div>
-      <div class="login-bottom"><span>© 2026 森知调查平台</span><span>执行模块基础 CRUD 演示</span></div>
+      <div class="login-bottom"><span>© 2026 森知调查平台</span><span>野外作业流程演示</span></div>
     </section>
   </main>
 </template>
