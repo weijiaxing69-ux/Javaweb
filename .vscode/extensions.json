@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "vscjava.vscode-java-pack",
+    "vue.volar",
+    "openai.chatgpt"
+  ],
+  "unwantedRecommendations": ["octref.vetur", "oracle.oracle-java"]
+}

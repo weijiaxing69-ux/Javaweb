@@ -1,6 +1,4 @@
 .idea/
-.run/
-.vscode/
 *.iml
 **/application-local.yml
 **/.env.local

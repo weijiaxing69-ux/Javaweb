@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.execution.mapper.PlanDraftMapper">
+  <resultMap id="planDraft" type="cn.edu.bjfu.senzhi.modules.execution.entity.PlanDraftRecord">
+    <id property="id" column="id" />
+    <result property="taskId" column="task_id" />
+    <result property="status" column="status" />
+    <result property="lockVersion" column="lock_version" />
+    <result property="versionNo" column="version_no" />
+    <result property="areaSnapshot" column="area_snapshot" />
+    <result property="requirements" column="requirements" />
+    <result property="taskSnapshot" column="task_snapshot" />
+    <result property="publishedBy" column="published_by" />
+    <result property="publishedAt" column="published_at" />
+    <result property="updatedAt" column="updated_at" />
+  </resultMap>
+  <resultMap id="planSite" type="cn.edu.bjfu.senzhi.modules.execution.entity.PlanSiteRecord">
+    <id property="id" column="id" />
+    <result property="planId" column="plan_id" />
+    <result property="code" column="code" />
+    <result property="name" column="name" />
+    <result property="siteType" column="site_type" />
+    <result property="orderNo" column="order_no" />
+    <result property="geometryJson" column="geometry_json" />
+    <result property="mustVisit" column="must_visit" />
+    <result property="arrivalRadiusM" column="arrival_radius_m" />
+    <result property="maxAccuracyM" column="max_accuracy_m" />
+    <result property="minPhotos" column="min_photos" />
+    <result property="minAudio" column="min_audio" />
+    <result property="instructions" column="instructions" />
+  </resultMap>
+
+  <select id="selectDraftByTaskId" resultMap="planDraft">
+    SELECT id, task_id, status, lock_version, version_no,
+           CAST(area_snapshot AS CHAR) AS area_snapshot,
+           CAST(requirements AS CHAR) AS requirements,
+           CAST(task_snapshot AS CHAR) AS task_snapshot,
+           updated_at
+    FROM task_plan
+    WHERE task_id = #{taskId} AND status = 'DRAFT'
+    LIMIT 1
+  </select>
+
+  <select id="selectDraftById" resultMap="planDraft">
+    SELECT id, task_id, status, lock_version, version_no,
+           CAST(area_snapshot AS CHAR) AS area_snapshot,
+           CAST(requirements AS CHAR) AS requirements,
+           CAST(task_snapshot AS CHAR) AS task_snapshot,
+           updated_at
+    FROM task_plan
+    WHERE id = #{planId} AND status = 'DRAFT'
+  </select>
+
+  <select id="selectPublishedVersion" resultMap="planDraft">
+    SELECT id, task_id, status, lock_version, version_no,
+           CAST(area_snapshot AS CHAR) AS area_snapshot,
+           CAST(requirements AS CHAR) AS requirements,
+           CAST(task_snapshot AS CHAR) AS task_snapshot,
+           published_by, published_at, updated_at
+    FROM task_plan
+    WHERE task_id = #{taskId} AND id = #{planId} AND status = 'PUBLISHED'
+  </select>
+
+  <select id="selectPublishedVersions" resultMap="planDraft">
+    SELECT id, task_id, status, lock_version, version_no,
+           CAST(area_snapshot AS CHAR) AS area_snapshot,
+           CAST(requirements AS CHAR) AS requirements,
+           CAST(task_snapshot AS CHAR) AS task_snapshot,
+           published_by, published_at, updated_at
+    FROM task_plan
+    WHERE task_id = #{taskId} AND status = 'PUBLISHED'
+    ORDER BY version_no DESC
+  </select>
+
+  <select id="selectNextVersionNo" resultType="int">
+    SELECT COALESCE(MAX(version_no), 0) + 1 FROM task_plan WHERE task_id = #{taskId}
+  </select>
+
+  <insert id="insertDraft" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO task_plan
+      (task_id, status, lock_version, version_no, area_snapshot, requirements, task_snapshot)
+    VALUES
+      (#{taskId}, 'DRAFT', #{lockVersion}, #{versionNo},
+       CAST(#{areaSnapshot} AS JSON), CAST(#{requirements} AS JSON), CAST(#{taskSnapshot} AS JSON))
+  </insert>
+
+  <update id="updateDraftContent">
+    UPDATE task_plan
+    SET area_snapshot = CAST(#{areaSnapshot} AS JSON),
+        requirements = CAST(#{requirements} AS JSON),
+        task_snapshot = CAST(#{taskSnapshot} AS JSON),
+        lock_version = lock_version + 1
+    WHERE id = #{planId} AND status = 'DRAFT' AND lock_version = #{expectedLockVersion}
+  </update>
+
+  <update id="publishDraft">
+    UPDATE task_plan
+    SET status = 'PUBLISHED',
+        published_by = #{publishedBy},
+        published_at = #{publishedAt},
+        area_snapshot = CAST(#{areaSnapshot} AS JSON),
+        task_snapshot = CAST(#{taskSnapshot} AS JSON)
+    WHERE task_id = #{taskId} AND id = #{planId}
+      AND status = 'DRAFT' AND lock_version = #{expectedLockVersion}
+  </update>
+
+  <delete id="deleteDraftSites">
+    DELETE s FROM plan_site s
+    INNER JOIN task_plan p ON p.id = s.plan_id
+    WHERE p.id = #{planId} AND p.status = 'DRAFT'
+  </delete>
+
+  <insert id="insertSite" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO plan_site
+      (plan_id, code, name, site_type, order_no, geometry, must_visit,
+       arrival_radius_m, max_accuracy_m, min_photos, min_audio, instructions)
+    VALUES
+      (#{planId}, #{code}, #{name}, #{siteType}, #{orderNo}, CAST(#{geometryJson} AS JSON),
+       #{mustVisit}, #{arrivalRadiusM}, #{maxAccuracyM}, #{minPhotos}, #{minAudio}, #{instructions})
+  </insert>
+
+  <select id="selectSitesByPlanId" resultMap="planSite">
+    SELECT id, plan_id, code, name, site_type, order_no,
+           CAST(geometry AS CHAR) AS geometry_json,
+           must_visit, arrival_radius_m, max_accuracy_m, min_photos, min_audio, instructions
+    FROM plan_site
+    WHERE plan_id = #{planId}
+    ORDER BY order_no ASC, id ASC
+  </select>
+</mapper>

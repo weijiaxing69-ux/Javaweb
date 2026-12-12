@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.recognition.mapper.ObservationSampleMapper">
+    <insert id="insert">
+        INSERT INTO observation_sample (observation_id, sample_id)
+        VALUES (#{observationId}, #{sampleId})
+    </insert>
+
+    <delete id="deleteByObservationId">
+        DELETE FROM observation_sample WHERE observation_id = #{observationId}
+    </delete>
+
+    <select id="listSampleIds" resultType="long">
+        SELECT sample_id FROM observation_sample
+        WHERE observation_id = #{observationId}
+        ORDER BY id
+    </select>
+</mapper>

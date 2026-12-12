@@ -55,6 +55,246 @@
       }
     },
     {
+      "path": "pages/modules/community/posts/index",
+      "style": {
+        "navigationBarTitleText": "社区帖子"
+      }
+    },
+    {
+      "path": "pages/modules/community/posts/detail",
+      "style": {
+        "navigationBarTitleText": "帖子详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/posts/form",
+      "style": {
+        "navigationBarTitleText": "发布帖子"
+      }
+    },
+    {
+      "path": "pages/modules/community/posts/edit",
+      "style": {
+        "navigationBarTitleText": "编辑帖子"
+      }
+    },
+    {
+      "path": "pages/modules/community/questions/index",
+      "style": {
+        "navigationBarTitleText": "专家问答"
+      }
+    },
+    {
+      "path": "pages/modules/community/questions/detail",
+      "style": {
+        "navigationBarTitleText": "问题详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/questions/form",
+      "style": {
+        "navigationBarTitleText": "我要提问"
+      }
+    },
+    {
+      "path": "pages/modules/community/apply/index",
+      "style": {
+        "navigationBarTitleText": "申请专家"
+      }
+    },
+    {
+      "path": "pages/modules/community/reports/index",
+      "style": {
+        "navigationBarTitleText": "举报管理"
+      }
+    },
+    {
+      "path": "pages/modules/community/reports/detail",
+      "style": {
+        "navigationBarTitleText": "举报详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/reviews/index",
+      "style": {
+        "navigationBarTitleText": "内容审核"
+      }
+    },
+    {
+      "path": "pages/modules/community/reviews/detail",
+      "style": {
+        "navigationBarTitleText": "审核详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/applications/index",
+      "style": {
+        "navigationBarTitleText": "申请审核"
+      }
+    },
+    {
+      "path": "pages/modules/community/applications/detail",
+      "style": {
+        "navigationBarTitleText": "申请详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/experts/index",
+      "style": {
+        "navigationBarTitleText": "专家目录"
+      }
+    },
+    {
+      "path": "pages/modules/community/experts/detail",
+      "style": {
+        "navigationBarTitleText": "专家详情"
+      }
+    },
+    {
+      "path": "pages/modules/community/verifications/index",
+      "style": {
+        "navigationBarTitleText": "专业复核"
+      }
+    },
+    {
+      "path": "pages/modules/community/verifications/detail",
+      "style": {
+        "navigationBarTitleText": "复核详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/organizations/list",
+      "style": {
+        "navigationBarTitleText": "单位列表"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/organizations/detail",
+      "style": {
+        "navigationBarTitleText": "单位详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/organizations/create",
+      "style": {
+        "navigationBarTitleText": "单位新建"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/organizations/edit",
+      "style": {
+        "navigationBarTitleText": "单位编辑"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/projects/list",
+      "style": {
+        "navigationBarTitleText": "项目列表"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/projects/detail",
+      "style": {
+        "navigationBarTitleText": "项目详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/projects/create",
+      "style": {
+        "navigationBarTitleText": "项目新建"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/projects/edit",
+      "style": {
+        "navigationBarTitleText": "项目编辑"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/work-areas/list",
+      "style": {
+        "navigationBarTitleText": "作业区列表"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/work-areas/detail",
+      "style": {
+        "navigationBarTitleText": "作业区详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/work-areas/create",
+      "style": {
+        "navigationBarTitleText": "作业区新建"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/work-areas/edit",
+      "style": {
+        "navigationBarTitleText": "作业区编辑"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/subareas/list",
+      "style": {
+        "navigationBarTitleText": "分区列表"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/subareas/detail",
+      "style": {
+        "navigationBarTitleText": "分区详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/subareas/create",
+      "style": {
+        "navigationBarTitleText": "分区新建"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/subareas/edit",
+      "style": {
+        "navigationBarTitleText": "分区编辑"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/tasks/list",
+      "style": {
+        "navigationBarTitleText": "任务列表"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/tasks/detail",
+      "style": {
+        "navigationBarTitleText": "任务详情"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/tasks/create",
+      "style": {
+        "navigationBarTitleText": "任务新建"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/tasks/edit",
+      "style": {
+        "navigationBarTitleText": "任务编辑"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/organizations/members",
+      "style": {
+        "navigationBarTitleText": "单位成员"
+      }
+    },
+    {
+      "path": "pages/modules/fieldwork/work-areas/map",
+      "style": {
+        "navigationBarTitleText": "区域地图"
+      }
+    },
+    {
       "path": "pages/modules/execution/tasks/plan",
       "style": {
         "navigationBarTitleText": "任务计划草稿"

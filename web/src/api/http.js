@@ -1,18 +1,47 @@
-// 统一的 HTTP 请求入口：各业务 API 都通过这里发送请求和处理响应。
-export async function request(path, options = {}) {
-  const headers = new Headers(options.headers || {})
-  // 身份由服务端 Session 保存，浏览器用 Cookie 自动带上；写请求再带 CSRF Token。
-  const csrfToken = typeof localStorage === 'undefined' ? '' : localStorage.getItem('senzhi.csrfToken') || ''
-  if (csrfToken) headers.set('X-CSRF-Token', csrfToken)
-  // options 可提供 method、body 等；same-origin 会让浏览器附带当前站点的 Session Cookie。
-  const response = await fetch(path, { ...options, headers, credentials: 'same-origin' })
-  // JSON 接口统一读取响应；文件下载等非 JSON 响应会得到 null。
-  const body = (response.headers.get('content-type') || '').includes('json') ? await response.json() : null
-  if (!response.ok) throw new Error(body?.message || body?.detail || `请求失败（${response.status}）`)
-  // 当前 API 约定为 { code: 'OK', data: ... }，调用方只拿到 data。
-  if (!body || body.code !== 'OK') throw new Error(body?.message || '后端响应格式不符合约定')
-  if (body.data?.csrfToken && typeof localStorage !== 'undefined') {
-    localStorage.setItem('senzhi.csrfToken', body.data.csrfToken)
+let csrfToken = ''
+let csrfRequest = null
+
+async function currentCsrfToken() {
+  if (csrfToken) return csrfToken
+  if (!csrfRequest) {
+    csrfRequest = fetch('/api/identity/session', { credentials: 'same-origin' })
+      .then(async response => {
+        if (!response.ok) return ''
+        const body = await response.json()
+        csrfToken = body?.data?.csrfToken || ''
+        return csrfToken
+      })
+      .catch(() => '')
+      .finally(() => { csrfRequest = null })
   }
+  return csrfRequest
+}
+
+export function clearCsrfToken() {
+  csrfToken = ''
+}
+
+export async function request(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase()
+  const headers = new Headers(options.headers || {})
+  if (options.body != null && !(typeof FormData !== 'undefined' && options.body instanceof FormData)
+      && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const token = await currentCsrfToken()
+    if (token && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token)
+  }
+  const response = await fetch(path, { ...options, method, headers, credentials: 'same-origin' })
+  const body = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : null
+  if (!response.ok) {
+    // 与成员5移动端约定一致，让页面能区分 401、403 和网络故障。
+    const error = new Error(body?.message || `请求失败（${response.status}）`)
+    error.status = response.status
+    error.code = body?.code
+    throw error
+  }
+  if (!body || body.code !== 'OK') throw new Error(body?.message || '后端响应格式不符合约定')
+  if (body.data?.csrfToken) csrfToken = body.data.csrfToken
   return body.data
 }

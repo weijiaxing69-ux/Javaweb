@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.edu.bjfu.senzhi.modules.recognition.mapper.ObservationMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO observation
+            (recorder_id, organization_id, species_id, provisional_name, observed_at, habitat,
+             quantity, description, longitude, latitude, location_source, public_region,
+             work_area_id, execution_id, site_id, flight_id, identify_task_id, visibility, status)
+        VALUES
+            (#{recorderId}, #{organizationId}, #{speciesId}, #{provisionalName}, #{observedAt}, #{habitat},
+             #{quantity}, #{description}, #{longitude}, #{latitude}, #{locationSource}, #{publicRegion},
+             #{workAreaId}, #{executionId}, #{siteId}, #{flightId}, #{identifyTaskId}, #{visibility}, #{status})
+    </insert>
+
+    <select id="findById" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.Observation">
+        SELECT * FROM observation WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <sql id="visibleWhere">
+        deleted_at IS NULL
+        AND (
+            recorder_id = #{criteria.userId}
+            OR (visibility = 'PUBLIC' AND status = 'APPROVED')
+            <if test="criteria.organizationId != null">
+                OR (visibility = 'ORG' AND organization_id = #{criteria.organizationId})
+            </if>
+        )
+        <if test="criteria.organizationOnly">
+            AND visibility = 'ORG'
+        </if>
+        <if test="criteria.status != null and criteria.status != ''">
+            AND status = #{criteria.status}
+        </if>
+        <if test="criteria.speciesId != null">
+            AND species_id = #{criteria.speciesId}
+        </if>
+        <if test="criteria.observedFrom != null">
+            AND observed_at &gt;= #{criteria.observedFrom}
+        </if>
+        <if test="criteria.observedTo != null">
+            AND observed_at &lt;= #{criteria.observedTo}
+        </if>
+    </sql>
+
+    <select id="findPage" resultType="cn.edu.bjfu.senzhi.modules.recognition.entity.Observation">
+        SELECT * FROM observation
+        WHERE <include refid="visibleWhere"/>
+        ORDER BY observed_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{criteria.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM observation
+        WHERE <include refid="visibleWhere"/>
+    </select>
+
+    <update id="update">
+        UPDATE observation
+        SET species_id = #{speciesId},
+            provisional_name = #{provisionalName},
+            observed_at = #{observedAt},
+            habitat = #{habitat},
+            quantity = #{quantity},
+            description = #{description},
+            longitude = #{longitude},
+            latitude = #{latitude},
+            location_source = #{locationSource},
+            public_region = #{publicRegion},
+            work_area_id = #{workAreaId},
+            execution_id = #{executionId},
+            site_id = #{siteId},
+            flight_id = #{flightId},
+            identify_task_id = #{identifyTaskId},
+            visibility = #{visibility}
+        WHERE id = #{id}
+          AND recorder_id = #{recorderId}
+          AND status IN ('DRAFT', 'RETURNED')
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="updateStatus">
+        UPDATE observation
+        SET status = #{target}
+        WHERE id = #{id}
+          AND recorder_id = #{recorderId}
+          AND status = #{expected}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE observation
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND recorder_id = #{recorderId}
+          AND status IN ('DRAFT', 'RETURNED')
+          AND deleted_at IS NULL
+    </update>
+</mapper>

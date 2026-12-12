@@ -13,6 +13,7 @@ const emit = defineEmits(['update:modelValue', 'select-site'])
 const host = ref(null), error = ref(''), ready = ref(false)
 let AMap, map, marker, clickHandler
 let planOverlays = []
+let resizeObserver
 
 function coordinate(value) {
   if (!Array.isArray(value) || value.length < 2 || value.some(item => String(item).trim() === '')) return null
@@ -131,11 +132,17 @@ onMounted(async () => {
     map.on('click', clickHandler)
     ready.value = true
     syncMap()
+    // 页面列宽或窗口大小变化后让高德重新计算地图画布尺寸。
+    if (window.ResizeObserver && host.value) {
+      resizeObserver = new ResizeObserver(() => map?.resize())
+      resizeObserver.observe(host.value)
+    }
+    requestAnimationFrame(() => map?.resize())
   } catch (cause) { error.value = cause.message || '地图加载失败。' }
 })
 
 watch(() => [props.modelValue, props.planSites, props.selectedSiteId, props.focusPoint], syncMap, { deep: true })
-onUnmounted(() => { if (map && clickHandler) map.off('click', clickHandler); map?.destroy(); map = null })
+onUnmounted(() => { resizeObserver?.disconnect(); if (map && clickHandler) map.off('click', clickHandler); map?.destroy(); map = null })
 </script>
 
 <template>
